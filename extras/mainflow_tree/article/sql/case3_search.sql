@@ -1,40 +1,26 @@
--- The search behind case3.sql's three polygons (about 70 s on the provincial
--- database). Run by hand; the extract reads the ids fixed in case3.sql.
-WITH sc AS (
-  SELECT s.linear_feature_id, s.wscode_ltree, s.localcode_ltree, s.geom,
-    ST_LineInterpolatePoint(ST_Force2D(ST_LineMerge(s.geom)), 0.5) AS mid
-  FROM whse_basemapping.fwa_stream_networks_sp s
-  INNER JOIN whse_basemapping.fwa_stream_networks_mainflow_tree t ON t.linear_feature_id = s.linear_feature_id
-  WHERE t.source IN ('reattached', 'followed') AND s.watershed_group_code IN ('MORR', 'NECR', 'BULK', 'KISP', 'KOTL')
-),
-w AS (
-  SELECT w.*, p.method
-  FROM whse_basemapping.fwa_watersheds_poly w
-  INNER JOIN fwapg.mainflow_tree_area_polygons p ON p.watershed_feature_id = w.watershed_feature_id
-  WHERE w.watershed_group_code IN ('MORR', 'NECR', 'BULK', 'KISP', 'KOTL')
-),
-rt AS (SELECT watershed_feature_id, watershed_group_code AS g, geom FROM w WHERE method = 'pair_side'),
-tc AS (
-  SELECT watershed_feature_id, watershed_group_code AS g, geom FROM w
-  WHERE method <> 'pair_side'
-    AND EXISTS (SELECT 1 FROM sc WHERE sc.geom && w.geom AND ST_Intersects(sc.geom, w.geom))
-    AND NOT EXISTS (SELECT 1 FROM sc WHERE sc.mid && w.geom AND ST_Contains(w.geom, sc.mid))
-),
-nt AS (
-  SELECT watershed_feature_id, watershed_group_code AS g, geom FROM w
-  WHERE method <> 'pair_side'
-    AND EXISTS (SELECT 1 FROM sc WHERE sc.wscode_ltree = w.wscode_ltree AND sc.localcode_ltree = w.localcode_ltree)
-    AND NOT EXISTS (
-      SELECT 1 FROM whse_basemapping.fwa_stream_networks_sp m
-      INNER JOIN whse_basemapping.fwa_stream_networks_mainflow_tree mt ON mt.linear_feature_id = m.linear_feature_id
-      WHERE mt.source = 'mainflow' AND m.wscode_ltree = w.wscode_ltree AND m.localcode_ltree = w.localcode_ltree)
-    AND NOT EXISTS (SELECT 1 FROM sc WHERE sc.geom && w.geom AND ST_Intersects(sc.geom, w.geom))
-)
-SELECT rt.g, rt.watershed_feature_id AS midpoint_inside, tc.watershed_feature_id AS midpoint_outside, nt.watershed_feature_id AS not_touching,
-  round(greatest(ST_Distance(rt.geom, tc.geom), ST_Distance(rt.geom, nt.geom), ST_Distance(tc.geom, nt.geom))) AS spread_m
-FROM rt
-INNER JOIN tc ON tc.g = rt.g AND ST_DWithin(rt.geom, tc.geom, 3000)
-INNER JOIN nt ON nt.g = rt.g AND ST_DWithin(rt.geom, nt.geom, 3000) AND ST_DWithin(tc.geom, nt.geom, 3000)
-ORDER BY array_position(ARRAY['MORR', 'NECR', 'BULK', 'KISP', 'KOTL'], rt.g), spread_m,
-  rt.watershed_feature_id, tc.watershed_feature_id, nt.watershed_feature_id
-LIMIT 1;
+-- The search behind case3.sql, and the counts its text quotes. Run by hand
+-- (seconds); the extract reads the id fixed in case3.sql.
+--
+-- 1. What rule 3 (pair_side) gives to side channels, province-wide: land or
+--    water (a polygon with a waterbody_key is a piece of a lake or a
+--    double-line river), by the edge type of the segment it went to. On
+--    2026-12-02: 243 land polygons (38,071 ha), 216 of them to single-line
+--    side channels (edge type 1100); 1,577 pieces of water (57,789 ha), on
+--    construction lines (1300, 1350, 1450, 1475 lake arm).
+SELECT (w.waterbody_key <> 0) AS water, s.edge_type, count(*) AS polygons, round(sum(p.area_ha)) AS ha
+FROM fwapg.mainflow_tree_area_polygons p
+INNER JOIN whse_basemapping.fwa_watersheds_poly w ON w.watershed_feature_id = p.watershed_feature_id
+INNER JOIN whse_basemapping.fwa_stream_networks_sp s ON s.linear_feature_id = p.linear_feature_id
+WHERE p.method = 'pair_side'
+GROUP BY 1, 2
+ORDER BY 1, 3 DESC;
+
+-- 2. Land given to a single-line side channel in the groups with mapped
+--    floodplain (MORR, NECR, BULK, KISP, KOTL): one polygon, 9964564 (MORR).
+SELECT w.watershed_group_code, w.watershed_feature_id, round(p.area_ha::numeric, 1) AS ha, p.linear_feature_id
+FROM fwapg.mainflow_tree_area_polygons p
+INNER JOIN whse_basemapping.fwa_watersheds_poly w ON w.watershed_feature_id = p.watershed_feature_id
+INNER JOIN whse_basemapping.fwa_stream_networks_sp s ON s.linear_feature_id = p.linear_feature_id
+WHERE p.method = 'pair_side' AND w.waterbody_key = 0 AND s.edge_type IN (1100, 1150)
+  AND w.watershed_group_code IN ('MORR', 'NECR', 'BULK', 'KISP', 'KOTL')
+ORDER BY w.watershed_feature_id;

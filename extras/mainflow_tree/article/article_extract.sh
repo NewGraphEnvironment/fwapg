@@ -29,6 +29,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atq -c "
 STREAMS="
 SELECT s.linear_feature_id, s.blue_line_key, s.gnis_name, s.edge_type,
   s.wscode_ltree::text AS wscode, s.localcode_ltree::text AS localcode,
+  round(s.downstream_route_measure::numeric, 3) AS drm,
   t.linear_feature_id IS NOT NULL AS tree, t.source,
   a.upstream_area_ha, a.local_area_ha, a.shared_area_ha, a.downstream_id, a.downstream_method,
   ua.upstream_area_ha AS lookup_area_ha, q.kind AS qa_kind, ss.focus,
@@ -43,7 +44,7 @@ LEFT JOIN fwapg.mainflow_tree_qa q ON q.linear_feature_id = s.linear_feature_id
 ORDER BY s.linear_feature_id"
 
 POLYS="
-SELECT w.watershed_feature_id, w.watershed_group_code, w.wscode_ltree::text AS wscode,
+SELECT w.watershed_feature_id, w.watershed_group_code, w.waterbody_key, w.wscode_ltree::text AS wscode,
   w.localcode_ltree::text AS localcode, p.method, p.linear_feature_id,
   s.blue_line_key AS assigned_blue_line_key, p.area_ha, p.shared_ha,
   ps.kind, ps.focus, ps.moved, w.geom

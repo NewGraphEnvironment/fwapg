@@ -1,21 +1,12 @@
--- Case 3: land beside a river and its side channels, three kinds, in MORR, the
--- first of the groups with mapped floodplain (MORR, NECR, BULK, KISP, KOTL) to
--- hold all three within 3 km of each other, then the least spread, then ids:
---   midpoint_inside 7662562: pair_side, a side-channel segment's midpoint in it;
---   midpoint_outside 7662598: given to main flow, a side-channel segment
---     intersects it, no side-channel midpoint in it (ST_Contains);
---   not_touching 9742603: codes on side-channel segments only, given to main
---     flow, no side-channel segment intersects it.
--- Both of the first two are bounded by side channel 360226583: 139049288 is
--- 7662562's edge for its whole 3,409 m, its midpoint inside by 4e-11 m;
--- 139047882 is 7662598's edge for its 113 m, its midpoint outside at distance 0.
--- The search is case3_search.sql; the three ids are fixed here so the
--- extract does not re-run a 70 s search.
-picked (watershed_feature_id, kind) AS (
-  VALUES (7662562, 'midpoint_inside'), (7662598, 'midpoint_outside'), (9742603, 'not_touching')
-),
+-- Case 3: land given to a side channel. Rule 3 (pair_side) gives a polygon to
+-- a side channel; province-wide 1,577 of the 1,820 it places are pieces of
+-- lakes and double-line rivers on construction lines, and 243 are land
+-- (sql/case3_search.sql). In the groups with mapped floodplain (MORR, NECR,
+-- BULK, KISP, KOTL) one land polygon goes to a single-line side channel:
+-- 9964564 (MORR, 171 ha), given to 139031066 on side channel 360213244.
+picked (watershed_feature_id, kind) AS (VALUES (9964564, 'given_to_side_channel')),
 view AS (
-  SELECT ST_Buffer(ST_Envelope(ST_Collect(w.geom)), 400) AS geom
+  SELECT ST_Buffer(ST_Envelope(ST_Collect(w.geom)), 600) AS geom
   FROM whse_basemapping.fwa_watersheds_poly w INNER JOIN picked USING (watershed_feature_id)
 ),
 seg_set AS (
