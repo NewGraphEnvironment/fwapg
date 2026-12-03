@@ -76,13 +76,13 @@ What the exploration found, and what it changed:
 
 ## Phase 1: Inputs
 
-- [ ] Install `wet` v0.7.3 (`pak::pak("NewGraphEnvironment/wet@v0.7.3")`), and record `cd`, `wet`, SSNbler and
+- [x] Install `wet` v0.7.3 (`pak::pak("NewGraphEnvironment/wet@v0.7.3")`), and record `cd`, `wet`, SSNbler and
       SSN2 versions in `findings.md`
-- [ ] Write `ssn/sql/ssn_sites.sql`: the 23 reference sites from `wet`'s registry, each joined to the tree
+- [x] Write `ssn/sql/ssn_sites.sql`: the 23 reference sites from `wet`'s registry, each joined to the tree
       segment `wet` placed it on, with distance and `blue_line_key`, failing on a placement off the tree
-- [ ] Write `ssn/sql/ssn_subset.sql`: path edges from each site's segment to the Nechako mouth, plus sibling
+- [x] Write `ssn/sql/ssn_subset.sql`: path edges from each site's segment to the Nechako mouth, plus sibling
       stubs, over the tree's own nodes (1 cm, as `sql/qa_topology.sql` joins them), with `upstream_area_ha`
-- [ ] Checks first, in `ssn/sql/ssn_subset_qa.sql`: every edge that flows into a path edge is in the subset;
+- [x] Checks first, in `ssn/sql/ssn_subset_qa.sql`: every edge that flows into a path edge is in the subset;
       one outlet; additive function values over the whole basin tree (plain arithmetic in SQL) for the subset
       edges, which Phase 2 compares with SSNbler's
 

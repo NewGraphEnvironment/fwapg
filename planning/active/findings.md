@@ -35,6 +35,30 @@ For one basin (the Nechako or a Skeena sub-basin, whichever the reference model'
 
 Follows #2 and #4. Related: #19 (every watershed group on the fixed SSNbler fork), #53 (side-channel land, which could shift some weights).
 
+## Versions (2026-12-03)
+
+wet 0.7.3 (github 66bb567, installed this session from 0.7.0), cd 0.6.13 (1e44183), SSNbler 1.1.2.9000 (the
+fork at 37ca338), SSN2 0.4.0, sf 1.1-2. Database: the local fwapg with the 2026-11-20 tree and area build.
+
+## Sites (Phase 1)
+
+The reference's 23 sites (Zenodo 6426024 codes, less SLS) map through wet's registry (`prior_code`). wet places
+22 of them on the tree (`nhg_15053907_placement.csv`, `tree_linear_feature_id`, 1.2 to 102.6 m from their
+segment). CSC (`NHG_01FW003`) is not placed: "no candidate on the named stream and none within 100 m". The
+reference placed it with `fwa_index_point(tolerance = 250)`; the unrelated 2023 `nc.ssn` puts it 899 m from its
+edge. It is left out of the tree's SSN object and reported, not placed by hand.
+
+`sql/ssn_sites.sql`: all 22 placed sites on a tree segment, in `100.567134`, within 150 m of the segment.
+
+## Subset (Phase 1)
+
+`sql/ssn_subset.sql` on the Nechako, 22 sites: 3,169 path edges and 2,286 stubs (5,455 lines), 19 s. All 9
+tests in `sql/ssn_subset_qa.sql` true; tree additive function values 5.8e-08 to 1.
+
+Guard check: with one stub deleted after the build, three tests go false (no tree segment outside the subset
+flows into a path edge; no segment the area build routes into a path edge by node is outside the subset; the
+shares at every node sum to 1), the other six stay true.
+
 ## Errors Encountered
 
 | Error | Resolution |
