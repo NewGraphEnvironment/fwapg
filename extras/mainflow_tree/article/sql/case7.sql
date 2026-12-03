@@ -1,6 +1,6 @@
--- Case 7: the one main-flow segment that differs from the lookup with nothing
--- routed differently and no anomaly in its codes (class IS NULL in
--- fwapg.mainflow_tree_area_qa): 212038783 (TUTR).
+-- Case 7: the one main-flow segment the QA leaves without a class (class IS
+-- NULL in fwapg.mainflow_tree_area_qa): 212038783 (TUTR), whose local codes
+-- are out of order on its line (#57).
 pick AS (
   SELECT linear_feature_id FROM fwapg.mainflow_tree_area_qa WHERE class IS NULL AND source = 'mainflow'
 ),

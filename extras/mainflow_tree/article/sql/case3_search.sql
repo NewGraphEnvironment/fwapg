@@ -15,12 +15,14 @@ WHERE p.method = 'pair_side'
 GROUP BY 1, 2
 ORDER BY 1, 3 DESC;
 
--- 2. Land given to a single-line side channel in the groups with mapped
---    floodplain (MORR, NECR, BULK, KISP, KOTL): one polygon, 9964564 (MORR).
+-- 2. Land given to a single-line side channel in the 23 groups with mapped
+--    floodplain (stac-floodplains-bc, 2026-12-03): 20 polygons, in FRAN, LNTH,
+--    LSAL, MCGR, MORR, PCEA, PINE and UFRA; case 3 maps 9964564 (MORR).
 SELECT w.watershed_group_code, w.watershed_feature_id, round(p.area_ha::numeric, 1) AS ha, p.linear_feature_id
 FROM fwapg.mainflow_tree_area_polygons p
 INNER JOIN whse_basemapping.fwa_watersheds_poly w ON w.watershed_feature_id = p.watershed_feature_id
 INNER JOIN whse_basemapping.fwa_stream_networks_sp s ON s.linear_feature_id = p.linear_feature_id
 WHERE p.method = 'pair_side' AND w.waterbody_key = 0 AND s.edge_type IN (1100, 1150)
-  AND w.watershed_group_code IN ('MORR', 'NECR', 'BULK', 'KISP', 'KOTL')
+  AND w.watershed_group_code IN ('BOWR', 'BULK', 'DUNC', 'FRAN', 'KISP', 'KOTL', 'LARL', 'LCHL', 'LNTH', 'LSAL', 'MCGR', 'MORK',
+    'MORR', 'NECR', 'PARS', 'PCEA', 'PINE', 'SLOC', 'TABR', 'THOM', 'UFRA', 'UNTH', 'WILL')
 ORDER BY w.watershed_feature_id;

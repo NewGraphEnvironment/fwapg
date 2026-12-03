@@ -1,6 +1,6 @@
 -- Case 5: a stream with no polygon of its own. The share segment whose share is
--- nearest the median share (13.69 ha), then the lowest linear_feature_id:
--- 180011290 (SHEK), from polygon 8442664, which gives shares to 8 segments.
+-- nearest the median share (13.69 ha): 180011290 and 107002312 are the two
+-- middle values, equally near, and floating point picks 180011290 (SHEK), from polygon 8442664, which gives shares to 8 segments.
 -- All 8 are kept, and the segment the polygon was given to.
 pick AS (
   SELECT s.linear_feature_id, s.watershed_feature_id

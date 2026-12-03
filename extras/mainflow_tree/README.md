@@ -398,5 +398,5 @@ Re-run on the fork at 37ca338 (2026-10-10 and 11), the same exports:
 - 53,208 polygons (838,859 ha) belong to no tree segment: their watershed code is on no stream of the network
   and has no ancestor in the tree (land that drains to the sea or out of BC with no mapped stream). 20 more
   (351 ha) lie below the lowest main-flow tree segment of their stream.
-- 1 main-flow segment differs from the lookup with nothing routed differently and no anomaly in its codes; it
-  is not explained (`class IS NULL` in `fwapg.mainflow_tree_area_qa`).
+- 1 main-flow segment differs from the lookup with nothing routed differently and no class (`class IS NULL` in
+  `fwapg.mainflow_tree_area_qa`); the article found its local codes out of order on its line (#57).

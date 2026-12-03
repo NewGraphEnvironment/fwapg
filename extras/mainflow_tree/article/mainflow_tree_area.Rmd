@@ -265,7 +265,7 @@ need(sum(is.na(cs$share_lookup)) == 711 && sum(!is.na(cs$share_lookup)) == 16034
      "chart: 711 places with an inflow that has no lookup row, 16,034 with all")
 ```
 
-The main-flow tree gives every stream segment in BC an upstream area: the land that drains through it. This page checks the rules behind that area on the ground, one map per rule. Each case makes one point, says whether the rule looks right, and keeps its IDs and exact figures under **Details**.
+The main-flow tree gives each of its segments an upstream area: the land that drains through it. This page checks the rules behind that area on the ground, one map per rule. Each case makes one point, says whether the rule looks right, and keeps its IDs and exact figures under **Details**.
 
 On the maps, blue streams are the ones the case is about, drawn wider where more land drains through them; grey streams are the rest. A yellow halo marks the case's own segments, and the dark dots carry notes. Click a blue stream or a coloured polygon for its numbers.
 
@@ -305,7 +305,7 @@ case_map(view_of(back1, frac = 0.15), "esri_satellite",
 
 <details><summary>Details</summary>
 
-Back channel 360216952 (LSKE) and the second channel it drains through, 360216962, are among the README's test side channels. In the tree it reads `r ha(area_of(s1, 123039469))` above the Exchamsiks (360884603, whose mouth segment reads `r ha(area_of(s1, 123039760))`), `r ha(area_of(s1, 123039830))` below it, and `r ha(area_of(s1, 123041439))` at its foot, where a 52 ha stream (360681805) joins. The lookup gives it `r fmt(min(lk1) / 1e6, 2)` to `r fmt(max(lk1) / 1e6, 2)` million ha. Its mouth on main flow, 123043588, takes `r fmt(100 * cs$share_tree[cs$linear_feature_id == 123043588], 1)`% of that confluence with the tree's area and 50% with the lookup's.
+Back channel 360216952 (LSKE) is one of the README's test side channels; its water goes on through a second channel, 360216962. In the tree it reads `r ha(area_of(s1, 123039469))` above the Exchamsiks (360884603, whose mouth segment reads `r ha(area_of(s1, 123039760))`), `r ha(area_of(s1, 123039830))` below it, and `r ha(area_of(s1, 123041439))` at its foot, where a 52 ha stream (360681805) joins. The lookup gives it `r fmt(min(lk1) / 1e6, 2)` to `r fmt(max(lk1) / 1e6, 2)` million ha. Where 360216962 meets main flow, its mouth segment 123043588 takes `r fmt(100 * cs$share_tree[cs$linear_feature_id == 123043588], 1)`% of that confluence with the tree's area and 50% with the lookup's.
 
 </details>
 
@@ -354,9 +354,9 @@ side3_in <- sum(as.numeric(sf::st_length(sf::st_intersection(
 side3$name_lbl <- "side channel"
 ```
 
-The tree gives land to a side channel only when the side channel runs through it and its own river does not. Across BC that rule mostly moves water: of the 1,820 polygons it places, 1,577 are pieces of lakes and rivers placed on lines drawn through them, and 243 are land. In the five watershed groups with mapped floodplain it gives one land polygon to a side channel, this one: `r about(a3$area_ha)`, with `r fmt(round(side3_in, -1))` m of side channel through it, `r fmt(100 * fp3_share)`% of it in the mapped floodplain (green outline).
+The tree gives land to a side channel only when the side channel runs through it and its own river does not. Across BC that rule mostly moves water: of the 1,820 polygons it places, 1,577 are pieces of lakes and rivers placed on lines drawn through them, and 243 are land. In the 23 watershed groups with mapped floodplain it gives 20 land polygons to single-line side channels, in 8 of the groups. This one, in MORR, is `r about(a3$area_ha)`, with `r fmt(round(side3_in, -1))` m of side channel through it, `r fmt(100 * fp3_share)`% of it in the mapped floodplain (green outline).
 
-**Verdict:** plausible for this polygon: the side channel runs along its river side, and 71% of it is mapped floodplain. The larger finding is the count: land beside side channels almost always stays with the river, and whether it should is the open question for #53.
+**Verdict:** plausible for this polygon: the side channel runs through the middle of it, and 71% of it is mapped floodplain. The larger finding is the count: land beside side channels almost always stays with the river, and whether it should is the open question for #53.
 
 ```{r case3-map, fig.height = 6}
 case_map(view_of(p3[p3$focus, ], frac = 0.3), "esri_satellite",
@@ -373,7 +373,7 @@ case_map(view_of(p3[p3$focus, ], frac = 0.3), "esri_satellite",
 
 <details><summary>Details</summary>
 
-Rule 3 (`pair_side`) places 1,820 polygons (95,860 ha). By the segment each goes to (`sql/case3_search.sql`): 1,577 (57,789 ha) are pieces of lakes and double-line rivers on construction lines, 511 of them (53,400 ha) on lake arms; 243 (38,071 ha) are land, 227 of them on single-line side channels (edge types 1100 and 1150). In MORR, NECR, BULK, KISP and KOTL only polygon `r a3$polygon` (MORR) is land given to a single-line side channel: segment `r a3$given_to` on side channel 360213244. Floodplain: `stac-floodplains-bc`, item `morr_all_ff04`, layer `all_ff04`.
+Rule 3 (`pair_side`) places 1,820 polygons (95,860 ha). By the segment each goes to (`sql/case3_search.sql`): 1,577 (57,789 ha) are pieces of lakes and double-line rivers on construction lines, 511 of them (53,400 ha) on lake arms; 243 (38,071 ha) are land, 227 of them on single-line side channels (edge types 1100 and 1150). In the 23 groups with mapped floodplain (`stac-floodplains-bc`), 20 land polygons go to single-line side channels, in FRAN, LNTH, LSAL, MCGR, MORR, PCEA, PINE and UFRA; this one, `r a3$polygon` (MORR), goes to segment `r a3$given_to` on side channel 360213244. Floodplain: `stac-floodplains-bc`, item `morr_all_ff04`, layer `all_ff04`.
 
 </details>
 
@@ -430,7 +430,7 @@ case_map(view_of(src5, frac = 0.25), "esri_satellite",
 
 <details><summary>Details</summary>
 
-1,898 segments carry a length share (181,075 ha in all, median 14 ha). Segment `r s5$linear_feature_id[s5$focus]` (SHEK) is the one nearest the median: `r ha(s5$shared_area_ha[s5$focus], 1)` from polygon `r src5p$polygon` (`r ha(src5$area_ha)`), which gives `r nrow(sh5)` segments `r ha(sum(sh5$share_ha), 1)` and keeps the rest on segment `r src5p$given_to`.
+1,898 segments carry a length share (181,075 ha in all, median 14 ha). Segment `r s5$linear_feature_id[s5$focus]` (SHEK) is one of the two middle values of the 1,898 shares: `r ha(s5$shared_area_ha[s5$focus], 1)` from polygon `r src5p$polygon` (`r ha(src5$area_ha)`), which gives `r nrow(sh5)` segments `r ha(sum(sh5$share_ha), 1)` and keeps the rest on segment `r src5p$given_to`.
 
 </details>
 
@@ -528,4 +528,4 @@ ggplot(d, aes(band, pct, fill = area)) +
 
 The side-channel rule rarely gives land to a side channel: across BC it mostly moves pieces of lakes and rivers onto lines drawn through them (case 3). Land beside a side channel, the bars and islands between channels, almost always stays with the river. Whether it should, decided perhaps from mapped floodplain rather than a midpoint, is #53's question. The other cases leave nothing for #53: case 7 is a code anomaly (#57) and case 6 is the edge of the atlas.
 
-The page's key figures are held to the extracts by a `checks` chunk when it renders, and to `extras/mainflow_tree/README.md` where it quotes one; the other figures were measured against the database on 2026-11-20, and case 3's on 2026-12-02.
+The page's key figures are held to the extracts by a `checks` chunk when it renders, and to `extras/mainflow_tree/README.md` where it quotes one; the other figures were measured against the database on 2026-11-20, and case 3's on 2026-12-02 and 2026-12-03.

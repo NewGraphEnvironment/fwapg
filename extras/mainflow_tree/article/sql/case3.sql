@@ -1,9 +1,10 @@
 -- Case 3: land given to a side channel. Rule 3 (pair_side) gives a polygon to
 -- a side channel; province-wide 1,577 of the 1,820 it places are pieces of
 -- lakes and double-line rivers on construction lines, and 243 are land
--- (sql/case3_search.sql). In the groups with mapped floodplain (MORR, NECR,
--- BULK, KISP, KOTL) one land polygon goes to a single-line side channel:
--- 9964564 (MORR, 171 ha), given to 139031066 on side channel 360213244.
+-- (sql/case3_search.sql). In the 23 groups with mapped floodplain
+-- (stac-floodplains-bc) 20 land polygons go to single-line side channels, in
+-- 8 groups; the case shows one: 9964564 (MORR, 171 ha), given to 139031066 on
+-- side channel 360213244.
 picked (watershed_feature_id, kind) AS (VALUES (9964564, 'given_to_side_channel')),
 view AS (
   SELECT ST_Buffer(ST_Envelope(ST_Collect(w.geom)), 600) AS geom
