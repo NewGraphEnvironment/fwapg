@@ -21,3 +21,8 @@
 - Writing case 3's checks showed the side channel is the **edge** of both the "midpoint inside" and "midpoint outside" polygons (3,409 m and 113 m on their boundaries); the midpoint test splits them by floating point (4e-11 m inside, 0 m outside). Case 3 relabelled and rewritten; #53's body corrected.
 - Branch round 2 (4 findings, all real): "no side channel near it" was false (44.3 m); the `lies_in` comment overclaimed (now 5 cm, the extracts' rounding, and said to be used only far from an edge); the which-numbers-are-checked sentence missed members (checks added for case 2's area, case 5's 8 segments, case 6's areas; the database-only facts now listed); stale case-3 labels in findings.md.
 - Branch round 3 enumerated every claim in the prose, caption, README section and SQL comments (complete); fixed: case 2 "three segments up" (it is past three, the fourth), the checks' account narrowed to "key figures" plus two checks (case 1's lookup half, case 7's two polygon areas). findings.md:24 left as the verbatim issue quote. Loop ended by enumeration after 3 rounds (round 2 found a defect inside round 1's fix).
+
+## Session 2026-12-02
+
+- Article simplified for readability (one point per case, Details, summary table, focused maps, bar chart). Case 3 rebuilt: its polygons were pieces of Morice Lake on a lake-arm construction line (edge type 1475, `waterbody_key`); it now maps land polygon 9964564, the one land polygon a single-line side channel takes in the floodplain groups. #53, the research file and the README corrected.
+- 2026-12-03: review round 4 over the rewrite; prose fixes (case 3 verdict, 227 single-line side channels, case 5's share range, case 1's "above this point", research file's stale item).

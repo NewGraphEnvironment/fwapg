@@ -267,7 +267,7 @@ need(sum(is.na(cs$share_lookup)) == 711 && sum(!is.na(cs$share_lookup)) == 16034
 
 The main-flow tree gives every stream segment in BC an upstream area: the land that drains through it. This page checks the rules behind that area on the ground, one map per rule. Each case makes one point, says whether the rule looks right, and keeps its IDs and exact figures under **Details**.
 
-On the maps, blue streams are the ones the case is about, drawn wider where more land drains through them; grey streams are the rest. A yellow halo marks the case's own segments, and the dark dots carry notes. Click a stream or a polygon for its numbers.
+On the maps, blue streams are the ones the case is about, drawn wider where more land drains through them; grey streams are the rest. A yellow halo marks the case's own segments, and the dark dots carry notes. Click a blue stream or a coloured polygon for its numbers.
 
 | Case | What it checks | Verdict |
 |---|---|---|
@@ -291,7 +291,7 @@ back1 <- strong1[strong1$name_lbl %in% "Back channel", ]
 lk_back <- s1p$lookup_area_ha[s1p$linear_feature_id == 123039830]
 ```
 
-The Exchamsiks River flows into a back channel of the Skeena. The old lookup says `r about(lk_back)` drains through that channel, the whole Skeena, because the channel shares the Skeena's watershed code. The tree says `r about(area_of(s1, 123039830))`: the Exchamsiks and a little land beside it, which is what flows down the channel. Where the channel rejoins the river, that is `r fmt(100 * cs$share_tree[cs$linear_feature_id == 123043588], 0)`% of the flow instead of half.
+The Exchamsiks River flows into a back channel of the Skeena. The old lookup says `r about(lk_back)` drains through that channel, the whole Skeena above this point, because the channel shares the Skeena's watershed code. The tree says `r about(area_of(s1, 123039830))`: the Exchamsiks and a little land beside it, which is what flows down the channel. Where the channel rejoins the river, that is `r fmt(100 * cs$share_tree[cs$linear_feature_id == 123043588], 0)`% of the flow instead of half.
 
 **Verdict:** right.
 
@@ -356,7 +356,7 @@ side3$name_lbl <- "side channel"
 
 The tree gives land to a side channel only when the side channel runs through it and its own river does not. Across BC that rule mostly moves water: of the 1,820 polygons it places, 1,577 are pieces of lakes and rivers placed on lines drawn through them, and 243 are land. In the five watershed groups with mapped floodplain it gives one land polygon to a side channel, this one: `r about(a3$area_ha)`, with `r fmt(round(side3_in, -1))` m of side channel through it, `r fmt(100 * fp3_share)`% of it in the mapped floodplain (green outline).
 
-**Verdict:** unclear for this polygon: the side channel runs along its river edge, and most of the polygon is the slope behind it. The larger finding is the count: land beside side channels almost always stays with the river, and whether it should is the open question for #53.
+**Verdict:** plausible for this polygon: the side channel runs along its river side, and 71% of it is mapped floodplain. The larger finding is the count: land beside side channels almost always stays with the river, and whether it should is the open question for #53.
 
 ```{r case3-map, fig.height = 6}
 case_map(view_of(p3[p3$focus, ], frac = 0.3), "esri_satellite",
@@ -373,7 +373,7 @@ case_map(view_of(p3[p3$focus, ], frac = 0.3), "esri_satellite",
 
 <details><summary>Details</summary>
 
-Rule 3 (`pair_side`) places 1,820 polygons (95,860 ha). By the segment each goes to (`sql/case3_search.sql`): 1,577 (57,789 ha) are pieces of lakes and double-line rivers on construction lines, 511 of them (53,400 ha) on lake arms; 243 (38,071 ha) are land, 216 of them on single-line side channels (edge type 1100). In MORR, NECR, BULK, KISP and KOTL only polygon `r a3$polygon` (MORR) is land given to a single-line side channel: segment `r a3$given_to` on side channel 360213244. Floodplain: `stac-floodplains-bc`, item `morr_all_ff04`, layer `all_ff04`.
+Rule 3 (`pair_side`) places 1,820 polygons (95,860 ha). By the segment each goes to (`sql/case3_search.sql`): 1,577 (57,789 ha) are pieces of lakes and double-line rivers on construction lines, 511 of them (53,400 ha) on lake arms; 243 (38,071 ha) are land, 227 of them on single-line side channels (edge types 1100 and 1150). In MORR, NECR, BULK, KISP and KOTL only polygon `r a3$polygon` (MORR) is land given to a single-line side channel: segment `r a3$given_to` on side channel 360213244. Floodplain: `stac-floodplains-bc`, item `morr_all_ff04`, layer `all_ff04`.
 
 </details>
 
@@ -413,7 +413,7 @@ shares5 <- merge(s5p[s5p$linear_feature_id %in% sh5$linear_feature_id, ], sh5[c(
 keep5 <- s5p[s5p$linear_feature_id == src5$linear_feature_id, ]
 ```
 
-Some short streams are mapped inside another stream's polygon and have no land of their own. Each gets a share of that polygon in proportion to its length, about `r about(median(sh5$share_ha))` here. These `r nrow(sh5)` streams share `r about(sum(sh5$share_ha))` of a `r about(src5$area_ha)` polygon, and the stream the polygon belongs to keeps the rest.
+Some short streams are mapped inside another stream's polygon and have no land of their own. Each gets a share of that polygon in proportion to its length: from `r fmt(min(sh5$share_ha), 1)` to `r fmt(max(sh5$share_ha))` ha here. These `r nrow(sh5)` streams share `r about(sum(sh5$share_ha))` of a `r about(src5$area_ha)` polygon, and the stream the polygon belongs to keeps the rest.
 
 **Verdict:** a fair estimate where nothing better is mapped; the map cannot confirm the split.
 
@@ -424,7 +424,7 @@ case_map(view_of(src5, frac = 0.25), "esri_satellite",
          fills = list(list(id = "case_polygon", x = src5, color = "#eda100", label = "The polygon they share")),
          halos = list(list(id = "shares", x = shares5, label = "Streams given a share")),
          notes = rbind(on_seg(s5p, s5$linear_feature_id[s5$focus],
-                              paste0("A share of ", about(s5$shared_area_ha[s5$focus]), "\n(the median)"), "bottom-left"),
+                              paste0("A share of ", about(s5$shared_area_ha[s5$focus]), "\n(the median across BC)"), "bottom-left"),
                        on_seg(s5p, src5$linear_feature_id, "Keeps the rest", "top-right")))
 ```
 
@@ -528,4 +528,4 @@ ggplot(d, aes(band, pct, fill = area)) +
 
 The side-channel rule rarely gives land to a side channel: across BC it mostly moves pieces of lakes and rivers onto lines drawn through them (case 3). Land beside a side channel, the bars and islands between channels, almost always stays with the river. Whether it should, decided perhaps from mapped floodplain rather than a midpoint, is #53's question. The other cases leave nothing for #53: case 7 is a code anomaly (#57) and case 6 is the edge of the atlas.
 
-The page's key figures are held to the extracts by a `checks` chunk when it renders, and to `extras/mainflow_tree/README.md` where it quotes one; the other figures were measured against the database on 2026-12-02.
+The page's key figures are held to the extracts by a `checks` chunk when it renders, and to `extras/mainflow_tree/README.md` where it quotes one; the other figures were measured against the database on 2026-11-20, and case 3's on 2026-12-02.

@@ -4,8 +4,8 @@
 -- 1. What rule 3 (pair_side) gives to side channels, province-wide: land or
 --    water (a polygon with a waterbody_key is a piece of a lake or a
 --    double-line river), by the edge type of the segment it went to. On
---    2026-12-02: 243 land polygons (38,071 ha), 216 of them to single-line
---    side channels (edge type 1100); 1,577 pieces of water (57,789 ha), on
+--    2026-12-02: 243 land polygons (38,071 ha), 227 of them to single-line
+--    side channels (edge types 1100 and 1150); 1,577 pieces of water (57,789 ha), on
 --    construction lines (1300, 1350, 1450, 1475 lake arm).
 SELECT (w.waterbody_key <> 0) AS water, s.edge_type, count(*) AS polygons, round(sum(p.area_ha)) AS ha
 FROM fwapg.mainflow_tree_area_polygons p
