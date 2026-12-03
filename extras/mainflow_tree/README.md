@@ -237,6 +237,23 @@ In the 2026-11 build (the 2026-10 tree; 3,245,453 watershed polygons):
   line paths, the tree and the topology QA about 35 min, the area build 5.5 min, the comparison with the lookup
   4.5 min, the tests and the export about 1 min.
 
+## Article: the upstream area on the ground
+
+`article/` holds a short article with an interactive map for each of seven cases of the upstream-area rules (a
+test side channel, a polygon moved up its line, side-channel land against mapped floodplain, the Beaver River
+cross-border polygon, a length share, a gap crossed and an outlet at BC's edge, and the main-flow difference the
+QA leaves without a class), plus a chart of the confluence share, tree against lookup
+(NewGraphEnvironment/fwapg#55). It renders from extracts committed beside it, with no database, and holds each case's key
+figures to them, and to this README where it quotes one; the page says which figures were
+measured against the database instead. The page stays local (gitignored):
+
+    ./article/article_extract.sh     # needs DATABASE_URL; rewrites article/extracts/
+    ./article/article_render.sh      # writes article/mainflow_tree_area.html
+
+The maps need gq 0.25.0 or later, for its `esri_satellite` basemap (NewGraphEnvironment/gq#123); the render script
+says how to install it if it is missing.
+
+
 ## SSNbler check
 
 SSNbler 1.1.2 on CRAN reports false node errors on FWA data (below). Install the fix from the
@@ -381,5 +398,5 @@ Re-run on the fork at 37ca338 (2026-10-10 and 11), the same exports:
 - 53,208 polygons (838,859 ha) belong to no tree segment: their watershed code is on no stream of the network
   and has no ancestor in the tree (land that drains to the sea or out of BC with no mapped stream). 20 more
   (351 ha) lie below the lowest main-flow tree segment of their stream.
-- 1 main-flow segment differs from the lookup with nothing routed differently and no anomaly in its codes; it
-  is not explained (`class IS NULL` in `fwapg.mainflow_tree_area_qa`).
+- 1 main-flow segment differs from the lookup with nothing routed differently and no class (`class IS NULL` in
+  `fwapg.mainflow_tree_area_qa`); the article found its local codes out of order on its line (#57).

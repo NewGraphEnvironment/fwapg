@@ -1,0 +1,531 @@
+---
+title: "Does the main-flow tree's upstream area make sense on the ground?"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    self_contained: true
+    toc: true
+    toc_float: true
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+library(sf)
+sf_use_s2(FALSE)
+library(gq)
+ex <- function(f) file.path("extracts", f)
+read_case <- function(case, what) sf::read_sf(ex(paste0(case, "_", what, ".geojson")))
+```
+
+```{r helpers, include = FALSE}
+# Streams: one colour on a white casing, wider for more land draining through.
+# Measured contrast (2026-12-02): the old five-blue ramp's darkest step was
+# 1.04:1 against forest on imagery and its lightest 1.2:1 against water, so
+# colour steps cannot carry area here; #0072d6 is 4.8:1 against the casing.
+stream_col <- "#0072d6"; other_col <- "#a8a6a0"; halo_col <- "#ffd21f"; ink <- "#1a1a19"
+area_breaks <- c(0, 1e3, 1e5, Inf)
+area_labels <- c("under 1,000 ha", "1,000 to 100,000 ha", "over 100,000 ha")
+area_widths <- c(1.5, 3.5, 6.5)
+fmt <- function(x, d = 0) ifelse(is.na(x), NA, formatC(x, format = "f", digits = d, big.mark = ","))
+ha <- function(x, d = 0) paste(fmt(x, d), "ha")
+# rounded for prose: two significant figures, millions written out
+about <- function(x) ifelse(x >= 1e6, paste(formatC(x / 1e6, format = "f", digits = 1), "million ha"),
+                            paste(formatC(signif(x, 2), format = "d", big.mark = ","), "ha"))
+`%||%` <- function(a, b) if (is.null(a)) b else a
+albers <- function(x) sf::st_transform(x, 3005)
+mid <- function(x) sf::st_line_sample(sf::st_cast(sf::st_geometry(albers(x)), "LINESTRING"), sample = 0.5)
+mouth <- function(x) sf::st_line_sample(sf::st_cast(sf::st_geometry(albers(x)), "LINESTRING"), sample = 0)
+
+# a view around x (sf or sfc), padded by a fraction of its size and at least pad_min metres
+view_of <- function(x, pad_min = 300, frac = 0.2) {
+  bb <- sf::st_bbox(sf::st_transform(sf::st_geometry(x), 3005))
+  pad <- max(pad_min, frac * max(bb[["xmax"]] - bb[["xmin"]], bb[["ymax"]] - bb[["ymin"]]))
+  sf::st_bbox(c(xmin = bb[["xmin"]] - pad, ymin = bb[["ymin"]] - pad,
+                xmax = bb[["xmax"]] + pad, ymax = bb[["ymax"]] + pad), crs = 3005)
+}
+# a note on the map: a dot and its text, at a point (sfc) in any CRS
+# anchor: where the text sits against its dot's opposite side ("left" puts the text to the right)
+note <- function(geom, text, anchor = "left") {
+  sf::st_sf(note = text, anchor = anchor, geometry = sf::st_transform(sf::st_geometry(geom), 4326))
+}
+on_seg <- function(s, id, text, anchor = "left") note(mid(s[s$linear_feature_id == id, ]), text, anchor)
+
+prep_streams <- function(s) {
+  s$area_class <- as.character(cut(s$upstream_area_ha, area_breaks, area_labels, right = FALSE))
+  s$segment <- as.character(s$linear_feature_id)
+  s$tree_area <- fmt(s$upstream_area_ha)
+  s$lookup_area <- fmt(s$lookup_area_ha)
+  if (is.null(s$name_lbl)) s$name_lbl <- s$gnis_name
+  s
+}
+prep_polys <- function(p) {
+  p$polygon <- as.character(p$watershed_feature_id)
+  p$rule <- ifelse(is.na(p$method), "unassigned", p$method)
+  p$given_to <- as.character(p$linear_feature_id)
+  p$area <- fmt(p$area_ha, 1)
+  p
+}
+
+# One case map. streams: the streams the case is about, drawn by area and
+# named from name_lbl; other: the rest, faint; polys: polygon outlines, faint;
+# fills: list(list(id, x, color, label)); halos: list(list(id, x, label));
+# lines: list(list(id, x, color, label, width, dash)); notes: from note().
+case_map <- function(view, basemap = "esri_satellite", streams = NULL, other = NULL, polys = NULL,
+                     fills = list(), halos = list(), lines = list(), notes = NULL) {
+  m <- gq_mapgl_basemap(view, basemap)
+  sw <- character()
+  if (!is.null(polys) && nrow(polys)) {
+    m <- gq_mapgl_layer(m, "polys", polys["watershed_feature_id"], type = "line", color = "#8a8780",
+                        width = 0.7, legend_title = "Watershed polygons")
+    sw["Watershed polygons"] <- "polys"
+  }
+  for (f in fills) {
+    x <- prep_polys(f$x)
+    pp <- gq_mapgl_popup(x[c("polygon", "rule", "given_to", "area")],
+                         c(Polygon = "polygon", "Placed by rule" = "rule", "Given to segment" = "given_to",
+                           "Area (ha)" = "area"))
+    m <- gq_mapgl_layer(m, f$id, pp$data, color = f$color, opacity = f$opacity %||% 0.5,
+                        legend_title = f$label, popup = pp$expr)
+    m <- gq_mapgl_layer(m, paste0(f$id, "_edge"), NULL, source = f$id, type = "line", color = f$color,
+                        width = 2, legend = FALSE)
+    sw[f$label] <- f$id
+  }
+  if (!is.null(other) && nrow(other)) {
+    m <- gq_mapgl_layer(m, "other", other["linear_feature_id"], color = other_col, width = 1,
+                        legend_title = "Other streams")
+    sw["Other streams"] <- "other"
+  }
+  for (h in halos) {
+    m <- gq_mapgl_layer(m, h$id, h$x["linear_feature_id"], color = halo_col, width = 13, opacity = 0.6,
+                        legend_title = h$label)
+    sw[h$label] <- h$id
+  }
+  for (l in lines) {
+    x <- sf::st_sf(id = seq_along(sf::st_geometry(l$x)), geometry = sf::st_geometry(l$x))
+    dash <- if (is.null(l$dash)) list() else list(line_dasharray = l$dash)
+    m <- do.call(gq_mapgl_layer, c(list(m, l$id, x, type = "line", color = l$color, width = l$width %||% 2,
+                                        legend_title = l$label), dash))
+    sw[l$label] <- l$id
+  }
+  if (!is.null(streams) && nrow(streams)) {
+    s <- prep_streams(streams)
+    used <- area_labels %in% s$area_class
+    widths <- mapgl::match_expr("area_class", values = area_labels, stops = area_widths, default = 1)
+    casing <- mapgl::match_expr("area_class", values = area_labels, stops = area_widths + 3, default = 4)
+    sp <- gq_mapgl_popup(s[c("segment", "name_lbl", "tree_area", "lookup_area", "area_class")],
+                         c(Segment = "segment", Name = "name_lbl", "Land draining through, tree (ha)" = "tree_area",
+                           "Land draining through, lookup (ha)" = "lookup_area"))
+    m <- m |>
+      gq_mapgl_layer("streams_casing", sp$data, color = "#ffffff", width = casing, legend = FALSE) |>
+      gq_mapgl_layer("streams", NULL, source = "streams_casing", type = "line", width = widths,
+                     classes = list(field = "area_class", values = area_labels[used],
+                                    colors = rep(stream_col, sum(used)),
+                                    labels = paste0(area_labels, c(" (thin)", " (medium)", " (wide)"))[used]),
+                     legend_title = "Land draining through", popup = sp$expr) |>
+      mapgl::add_symbol_layer(id = "names", source = "streams_casing", text_field = mapgl::get_column("name_lbl"),
+                              symbol_placement = "line", symbol_spacing = 350, text_size = 13, text_color = ink,
+                              text_halo_color = "#ffffff", text_halo_width = 2)
+    sw["Streams"] <- "streams"
+  }
+  if (!is.null(notes) && nrow(notes)) {
+    m <- gq_mapgl_layer(m, "notes", notes[c("note", "anchor")], color = ink, radius = 4, legend = FALSE,
+                        circle_stroke_color = "#ffffff", circle_stroke_width = 1.5) |>
+      mapgl::add_symbol_layer(id = "note_text", source = "notes", text_field = mapgl::get_column("note"),
+                              text_anchor = mapgl::get_column("anchor"), text_radial_offset = 0.8, text_justify = "auto",
+                              text_size = 13, text_color = ink, text_halo_color = "#ffffff", text_halo_width = 2.5,
+                              text_max_width = 18, text_allow_overlap = TRUE, text_ignore_placement = TRUE)
+    sw["Notes"] <- "note_text"
+  }
+  gq_mapgl_controls(m, sw)
+}
+```
+
+```{r checks, include = FALSE}
+# The key figures of each case and the chart, held to the extracts and, where
+# the README of extras/mainflow_tree quotes one, to the README (the 2026-11
+# build). A render whose extracts disagree stops here.
+need <- function(ok, msg) if (!isTRUE(ok)) stop("check failed: ", msg, call. = FALSE)
+near <- function(x, want, tol = 0.5) length(x) == 1L && !is.na(x) && abs(x - want) <= tol
+area_of <- function(s, id) s$upstream_area_ha[s$linear_feature_id == id]
+albers <- function(x) sf::st_transform(x, 3005)
+# A midpoint within 5 cm of a polygon (the extracts' 6 decimals of a degree
+# move a point by up to about 5 cm). Not the build's test, which a rounded
+# extract cannot reproduce on a polygon's edge; used only where the midpoint
+# is far from the edge (case 2: 720 m).
+mid <- function(x) sf::st_line_sample(sf::st_cast(sf::st_geometry(albers(x)), "LINESTRING"), sample = 0.5)
+lies_in <- function(pts, poly) sf::st_is_within_distance(pts, poly, 0.05, sparse = FALSE)[, 1]
+mouth <- function(x) sf::st_line_sample(sf::st_cast(sf::st_geometry(albers(x)), "LINESTRING"), sample = 0)
+
+# case 1: a Skeena test side channel and the tributary that enters it
+s1 <- read_case("case1", "streams")
+need(near(area_of(s1, 123039830), 53007), "case 1: 123039830 reads 53,007 ha")
+need(near(area_of(s1, 123039760), 51420), "case 1: tributary 360884603's mouth segment reads 51,420 ha")
+need(near(area_of(s1, 123039759), 1580) && near(area_of(s1, 123039469), 1580),
+     "case 1: 123039759 and 123039469 read 1,580 ha")
+need(near(area_of(s1, 123041439), 53058) && near(area_of(s1, 123040995), 53058),
+     "case 1: the bottom two segments read 53,058 ha")
+need(near(area_of(s1, 123040522), 51.8, 0.05) && s1$downstream_id[s1$linear_feature_id == 123040522] == 123040995,
+     "case 1: the 52 ha stream joins above 123040995")
+lk1 <- s1$lookup_area_ha[s1$blue_line_key == 360216952 & s1$tree]
+need(length(lk1) > 0 && all(lk1 >= 4.26e6 & lk1 < 5.115e6), "case 1: the lookup gives 360216952 within the README's 4.26 to 5.11 million ha")
+cs <- read.csv(ex("confluence_share.csv"))
+need(near(cs$share_tree[cs$linear_feature_id == 123043588], 0.0104, 0.0005) &&
+       near(cs$share_lookup[cs$linear_feature_id == 123043588], 0.5, 0.001),
+     "case 1: side-channel mouth 123043588 carries about 0.0104 of its confluence, half with the lookup")
+
+# case 2: a polygon moved up its line
+p2 <- read_case("case2", "polygons")
+f2 <- p2[p2$focus, ]
+s2 <- read_case("case2", "streams")
+g2 <- s2[s2$linear_feature_id %in% f2$linear_feature_id, ]
+need(nrow(f2) == 1 && f2$method == "pair" && nrow(g2) == 1 && near(f2$area_ha, 363) &&
+       startsWith(f2$localcode, paste0(f2$wscode, ".")) && g2$wscode == f2$wscode &&
+       g2$localcode != f2$localcode,
+     "case 2: one `pair` polygon given to a segment of another local code on its own watershed code")
+d2 <- as.numeric(sf::st_distance(mid(g2), sf::st_boundary(albers(f2))))
+need(isTRUE(as.logical(lies_in(mid(g2), albers(f2)))) && near(d2, 720, 5) &&
+       near(as.numeric(sf::st_length(sf::st_intersection(sf::st_geometry(albers(g2)), sf::st_geometry(albers(f2))))),
+            as.numeric(sf::st_length(albers(g2))), 1),
+     "case 2: the segment it went to lies wholly inside it, its midpoint 720 m from the edge")
+
+# case 3: land given to a side channel
+p3 <- read_case("case3", "polygons")
+fp3 <- sf::read_sf(ex("case3_floodplain.geojson"))
+s3 <- read_case("case3", "streams")
+a3x <- p3[p3$focus, ]
+need(nrow(a3x) == 1 && a3x$watershed_feature_id == 9964564 && a3x$method == "pair_side" && a3x$waterbody_key == 0 &&
+       a3x$linear_feature_id == 139031066 && near(a3x$area_ha, 171.2, 0.05),
+     "case 3: 9964564 is land (171 ha) given by pair_side to 139031066")
+g3x <- s3[s3$linear_feature_id == a3x$linear_feature_id, ]
+need(nrow(g3x) == 1 && g3x$edge_type == 1100 && g3x$blue_line_key == 360213244 && g3x$source == "reattached",
+     "case 3: the segment it went to is on single-line side channel 360213244")
+sc3x <- albers(s3[s3$tree & s3$source %in% c("reattached", "followed") & s3$edge_type %in% c(1100, 1150), ])
+need(near(sum(as.numeric(sf::st_length(sf::st_intersection(sf::st_geometry(sc3x), sf::st_geometry(albers(a3x)))))), 1040, 5),
+     "case 3: 1,040 m of tree side channel (two lines) runs through it")
+need(nrow(fp3) > 0 && near(as.numeric(sf::st_area(sf::st_intersection(sf::st_geometry(albers(a3x)), sf::st_union(albers(fp3))))) /
+                             as.numeric(sf::st_area(albers(a3x))), 0.71, 0.01),
+     "case 3: 71% of it lies in the mapped floodplain")
+
+# case 4: the Beaver River cross-border polygon
+p4 <- read_case("case4", "polygons")
+b4 <- p4[p4$watershed_feature_id == 1000002557, ]
+need(nrow(b4) == 1 && b4$method == "lower" && b4$assigned_blue_line_key == 359572098 &&
+       near(b4$area_ha, 767000, 1000), "case 4: 1000002557 is `lower` on blue line 359572098, about 767,000 ha")
+s4 <- read_case("case4", "streams")
+g4 <- s4[s4$linear_feature_id == b4$linear_feature_id, ]
+d4 <- as.numeric(sf::st_distance(mid(g4), albers(b4)))
+need(nrow(g4) == 1 && d4 > 0 && d4 < 1.5, "case 4: the connector's midpoint is about 1 m outside the polygon")
+
+# case 5: a length share
+sh5 <- read.csv(ex("case5_shares.csv"))
+p5 <- read_case("case5", "polygons")
+src5 <- p5[p5$focus, ]
+need(nrow(src5) == 1 && near(sum(sh5$share_ha), src5$shared_ha, 1e-6) && nrow(sh5) == 8,
+     "case 5: the polygon gives shares to 8 segments, summing to its shared_ha")
+s5 <- read_case("case5", "streams")
+need(any(s5$focus) && near(s5$shared_area_ha[s5$focus],
+                           sh5$share_ha[sh5$linear_feature_id == s5$linear_feature_id[s5$focus]], 1e-6),
+     "case 5: the segment's share is its shares row")
+
+# case 6: a gap crossed and a network that ends
+s6 <- read_case("case6", "streams")
+need(any(s6$qa_kind %in% "dead_end" & s6$downstream_method %in% "junction"), "case 6: a dead end carried across a gap")
+need(any(s6$qa_kind %in% "dead_end" & is.na(s6$downstream_method)), "case 6: a dead end that is an outlet")
+j6x <- s6[s6$linear_feature_id == 212039207, ]
+o6x <- s6[s6$linear_feature_id == 212039334, ]
+t6x <- s6[s6$linear_feature_id == j6x$downstream_id, ]
+need(nrow(t6x) == 1 && near(as.numeric(sf::st_distance(mouth(j6x), albers(t6x))), 351, 2),
+     "case 6: 212039207's mouth is 351 m from the segment its area is carried to")
+need(near(as.numeric(sf::st_distance(mouth(j6x), mouth(o6x))), 166, 2), "case 6: the two mouths are 166 m apart")
+need(near(j6x$upstream_area_ha, 9) && near(o6x$upstream_area_ha, 338), "case 6: 212039207 reads 9 ha and 212039334 338 ha")
+
+# case 7: the one main-flow difference the QA leaves without a class
+s7 <- read_case("case7", "streams")
+u7 <- s7[s7$linear_feature_id == 212038783, ]
+need(nrow(u7) == 1 && near(u7$upstream_area_ha, 863.6, 0.1) && near(u7$lookup_area_ha, 865.3, 0.1),
+     "case 7: 212038783 reads 863.6 ha against the lookup's 865.3")
+p7 <- read_case("case7", "polygons")
+two7 <- p7[p7$watershed_feature_id %in% c(8628560, 8632200), ]
+code7 <- function(id) s7$localcode[s7$linear_feature_id == id]
+need(nrow(two7) == 2 && all(two7$linear_feature_id == 212038745) &&
+       near(two7$area_ha[two7$watershed_feature_id == 8628560], 0.214, 0.0005) &&
+       near(two7$area_ha[two7$watershed_feature_id == 8632200], 1.418, 0.0005) &&
+       near(sum(two7$area_ha), u7$lookup_area_ha - u7$upstream_area_ha, 1e-6),
+     "case 7: polygons 8628560 and 8632200 go to 212038745 and are the whole difference")
+need(identical(code7(212038745), code7(212038783)) && code7(212038785) < code7(212038783),
+     "case 7: 212038745 and 212038783 share a local code, with a lower one between them")
+
+# the chart: the share of the confluence a side channel takes
+need(nrow(cs) == 16745, "chart: 16,745 places")
+need(sum(cs$share_tree < 0.2) == 15864, "chart: 15,864 under a fifth")
+need(near(median(cs$share_tree), 0.005, 0.001), "chart: tree median about 0.5%")
+need(near(median(cs$share_lookup, na.rm = TRUE), 0.5, 0.01), "chart: lookup median about 50%")
+need(sum(is.na(cs$share_lookup)) == 711 && sum(!is.na(cs$share_lookup)) == 16034 &&
+       all(cs$lookup_missing[is.na(cs$share_lookup)] > 0),
+     "chart: 711 places with an inflow that has no lookup row, 16,034 with all")
+```
+
+The main-flow tree gives each of its segments an upstream area: the land that drains through it. This page checks the rules behind that area on the ground, one map per rule. Each case makes one point, says whether the rule looks right, and keeps its IDs and exact figures under **Details**.
+
+On the maps, blue streams are the ones the case is about, drawn wider where more land drains through them; grey streams are the rest. A yellow halo marks the case's own segments, and the dark dots carry notes. Click a blue stream or a coloured polygon for its numbers.
+
+| Case | What it checks | Verdict |
+|---|---|---|
+| [1. A Skeena back channel](#a-skeena-back-channel) | land credited to a side channel | right |
+| [2. Land credited where its stream runs](#land-credited-where-its-stream-runs) | a polygon moved up its stream | right |
+| [3. Land given to a side channel](#land-given-to-a-side-channel) | the side-channel rule | mostly moves pieces of lakes and rivers; rarely land |
+| [4. A Yukon catchment entering BC](#a-yukon-catchment-entering-bc) | a cross-border polygon | right |
+| [5. Small streams with no land of their own](#small-streams-with-no-land-of-their-own) | length shares | a fair estimate |
+| [6. Where the mapped network has a gap](#where-the-mapped-network-has-a-gap) | dead ends | right for what is mapped |
+| [7. A small difference from codes out of order](#a-small-difference-from-codes-out-of-order) | the one unclassed difference | explained |
+
+## A Skeena back channel
+
+```{r case1}
+s1p <- prep_streams(s1)
+key1 <- c(`360216952` = "Back channel", `360216962` = "Back channel", `360884603` = "Exchamsiks River",
+          `360887278` = "Skeena River")
+s1p$name_lbl <- unname(key1[as.character(s1p$blue_line_key)])
+strong1 <- s1p[s1p$tree & !is.na(s1p$name_lbl), ]
+back1 <- strong1[strong1$name_lbl %in% "Back channel", ]
+lk_back <- s1p$lookup_area_ha[s1p$linear_feature_id == 123039830]
+```
+
+The Exchamsiks River flows into a back channel of the Skeena. The old lookup says `r about(lk_back)` drains through that channel, the whole Skeena above this point, because the channel shares the Skeena's watershed code. The tree says `r about(area_of(s1, 123039830))`: the Exchamsiks and a little land beside it, which is what flows down the channel. Where the channel rejoins the river, that is `r fmt(100 * cs$share_tree[cs$linear_feature_id == 123043588], 0)`% of the flow instead of half.
+
+**Verdict:** right.
+
+```{r case1-map, fig.height = 6}
+case_map(view_of(back1, frac = 0.15), "esri_satellite",
+         streams = strong1, other = s1p[!s1p$linear_feature_id %in% strong1$linear_feature_id, ],
+         notes = rbind(on_seg(s1p, 123040490, paste0("Back channel\ntree: ", about(area_of(s1, 123039830)),
+                                                     "\nlookup: ", about(lk_back)), "top-right"),
+                       on_seg(s1p, 123039760, paste0("Exchamsiks: ", about(area_of(s1, 123039760))), "left")))
+```
+
+<details><summary>Details</summary>
+
+Back channel 360216952 (LSKE) is one of the README's test side channels; its water goes on through a second channel, 360216962. In the tree it reads `r ha(area_of(s1, 123039469))` above the Exchamsiks (360884603, whose mouth segment reads `r ha(area_of(s1, 123039760))`), `r ha(area_of(s1, 123039830))` below it, and `r ha(area_of(s1, 123041439))` at its foot, where a 52 ha stream (360681805) joins. The lookup gives it `r fmt(min(lk1) / 1e6, 2)` to `r fmt(max(lk1) / 1e6, 2)` million ha. Where 360216962 meets main flow, its mouth segment 123043588 takes `r fmt(100 * cs$share_tree[cs$linear_feature_id == 123043588], 1)`% of that confluence with the tree's area and 50% with the lookup's.
+
+</details>
+
+## Land credited where its stream runs
+
+```{r case2}
+f2p <- prep_polys(f2)
+s2p <- prep_streams(s2)
+line2 <- s2p[s2p$blue_line_key == g2$blue_line_key, ]
+reach2 <- line2[line2$localcode == f2$localcode, ]
+top2 <- reach2[which.max(reach2$drm), ]
+gap2 <- round(g2$drm - top2$drm, -2)
+```
+
+A polygon's codes point to the foot of its own stream, but the stream may run through it higher up. The tree credits the land to the segment that runs through it: here `r gap2` m up the stream from where the codes point. The segments in between have no land of their own and carry it either way.
+
+**Verdict:** right.
+
+```{r case2-map, fig.height = 5}
+case_map(view_of(rbind(f2[, "geometry"], sf::st_sf(geometry = sf::st_geometry(top2)))), "esri_satellite",
+         streams = line2, other = s2p[s2p$blue_line_key != g2$blue_line_key, ], polys = p2[!p2$focus, ],
+         fills = list(list(id = "case_polygon", x = f2, color = "#eda100", label = "The polygon")),
+         halos = list(list(id = "credited", x = s2p[s2p$linear_feature_id == g2$linear_feature_id, ],
+                           label = "Where its land is credited")),
+         notes = rbind(on_seg(s2p, g2$linear_feature_id, "Credited here:\nthe stream runs through it"),
+                       on_seg(s2p, top2$linear_feature_id, "Its codes point here")))
+```
+
+<details><summary>Details</summary>
+
+Rule 1 (`pair`): a polygon whose codes are on main flow goes to the top segment of that reach, and from there up its line to the highest segment in its range whose midpoint is inside it. 15,867 polygons (3,547,842 ha) moved up their line this way. Polygon `r f2p$polygon` (LSKE, `r ha(f2$area_ha)`, local code `r f2$localcode`) went to segment `r g2$linear_feature_id`, which lies wholly inside it, its midpoint 720 m from its edge, past three segments of local code `…250158` with no polygon of their own. Its own reach ends at `r top2$linear_feature_id`.
+
+</details>
+
+## Land given to a side channel
+
+```{r case3}
+a3 <- prep_polys(p3[p3$focus, ])
+s3p <- prep_streams(s3)
+side3 <- s3p[s3p$tree & s3p$source %in% c("reattached", "followed"), ]
+main3 <- s3p[s3p$tree & s3p$source %in% "mainflow", ]
+fp3_share <- as.numeric(sf::st_area(sf::st_intersection(sf::st_geometry(albers(a3)), sf::st_union(albers(fp3))))) /
+  as.numeric(sf::st_area(albers(a3)))
+side3_in <- sum(as.numeric(sf::st_length(sf::st_intersection(
+  sf::st_geometry(albers(side3[side3$edge_type %in% c(1100, 1150), ])), sf::st_geometry(albers(a3))))))
+side3$name_lbl <- "side channel"
+```
+
+The tree gives land to a side channel only when the side channel runs through it and its own river does not. Across BC that rule mostly moves water: of the 1,820 polygons it places, 1,577 are pieces of lakes and rivers placed on lines drawn through them, and 243 are land. In the 23 watershed groups with mapped floodplain it gives 20 land polygons to single-line side channels, in 8 of the groups. This one, in MORR, is `r about(a3$area_ha)`, with `r fmt(round(side3_in, -1))` m of side channel through it (on two side-channel lines), `r fmt(100 * fp3_share)`% of it in the mapped floodplain (green outline).
+
+**Verdict:** plausible for this polygon: the side channel runs through the middle of it, and 71% of it is mapped floodplain. The larger finding is the count: land beside side channels almost always stays with the river, and whether it should is the open question for #53.
+
+```{r case3-map, fig.height = 6}
+case_map(view_of(p3[p3$focus, ], frac = 0.3), "esri_satellite",
+         streams = rbind(side3, main3), other = s3p[!s3p$tree, ], polys = p3[!p3$focus, ],
+         fills = list(list(id = "case_polygon", x = p3[p3$focus, ], color = "#eb6834",
+                           label = "Land given to the side channel")),
+         halos = list(list(id = "side_channel", x = side3[side3$blue_line_key == 360213244, ], label = "The side channel")),
+         lines = list(list(id = "floodplain", x = fp3, color = "#00b050", width = 2.5,
+                           label = "Mapped floodplain (ff04)")),
+         notes = rbind(note(sf::st_point_on_surface(sf::st_geometry(albers(a3))),
+                            paste0("Given to the side channel\n", about(a3$area_ha)), "top-left"),
+                       on_seg(s3p, a3$linear_feature_id, "Side channel", "bottom-left")))
+```
+
+<details><summary>Details</summary>
+
+Rule 3 (`pair_side`) places 1,820 polygons (95,860 ha). By the segment each goes to (`sql/case3_search.sql`): 1,577 (57,789 ha) are pieces of lakes and double-line rivers on construction lines, 511 of them (53,400 ha) on lake arms; 243 (38,071 ha) are land, 227 of them on single-line side channels (edge types 1100 and 1150). In the 23 groups with mapped floodplain (`stac-floodplains-bc`), 20 land polygons go to single-line side channels, in FRAN, LNTH, LSAL, MCGR, MORR, PCEA, PINE and UFRA; this one, `r a3$polygon` (MORR), goes to segment `r a3$given_to` on side channel 360213244. Floodplain: `stac-floodplains-bc`, item `morr_all_ff04`, layer `all_ff04`.
+
+</details>
+
+## A Yukon catchment entering BC
+
+```{r case4}
+b4p <- prep_polys(b4)
+s4p <- prep_streams(s4)
+kept4 <- s4p[s4p$blue_line_key == 359572098 & s4p$tree, ]
+```
+
+A `r about(b4$area_ha)` polygon lies wholly in the Yukon and drains south into BC down the Beaver River. Its watershed code has two Beaver main lines; an early version of the rules, going by codes alone, put it on the wrong one. The tree credits it at the border, to the Beaver line it keeps.
+
+**Verdict:** right.
+
+```{r case4-map, fig.height = 6}
+case_map(view_of(rbind(b4["watershed_feature_id"], sf::st_sf(watershed_feature_id = 0, geometry = sf::st_buffer(sf::st_geometry(albers(g4)), 15000)) |> sf::st_transform(4326)), frac = 0.03), "positron",
+         streams = kept4, other = s4p[!s4p$linear_feature_id %in% kept4$linear_feature_id, ],
+         fills = list(list(id = "case_polygon", x = b4, color = "#eda100", label = "The Yukon polygon")),
+         halos = list(list(id = "credited", x = g4, label = "Where its land is credited")),
+         notes = rbind(note(sf::st_point_on_surface(sf::st_geometry(albers(b4))), paste0("All in the Yukon\n", about(b4$area_ha))),
+                       on_seg(s4p, b4$linear_feature_id, "Credited here,\nat the border", "right")))
+```
+
+<details><summary>Details</summary>
+
+Polygon 1000002557 (BEAV, `r ha(b4$area_ha)`) is placed by rule 4 (`lower`) on segment `r b4p$given_to`, a connector on blue line 359572098, the line `overrides.csv` keeps (the other is 359024601). Rule 4 takes the top segment of the main-flow reach at the greatest local code at or below the polygon's own, without the midpoint test: the connector's midpoint is about 1 m outside the polygon. None of the polygon lies in a BC watershed group.
+
+</details>
+
+## Small streams with no land of their own
+
+```{r case5}
+s5p <- prep_streams(s5)
+src5p <- prep_polys(src5)
+shares5 <- merge(s5p[s5p$linear_feature_id %in% sh5$linear_feature_id, ], sh5[c("linear_feature_id", "share_ha")])
+keep5 <- s5p[s5p$linear_feature_id == src5$linear_feature_id, ]
+```
+
+Some short streams are mapped inside another stream's polygon and have no land of their own. Each gets a share of that polygon in proportion to its length: from `r fmt(min(sh5$share_ha), 1)` to `r fmt(max(sh5$share_ha))` ha here. These `r nrow(sh5)` streams share `r about(sum(sh5$share_ha))` of a `r about(src5$area_ha)` polygon, and the stream the polygon belongs to keeps the rest.
+
+**Verdict:** a fair estimate where nothing better is mapped; the map cannot confirm the split.
+
+```{r case5-map, fig.height = 5}
+case_map(view_of(src5, frac = 0.25), "esri_satellite",
+         streams = rbind(shares5[names(keep5)], keep5), other = s5p[!s5p$linear_feature_id %in% c(shares5$linear_feature_id, keep5$linear_feature_id), ],
+         polys = p5[!p5$focus, ],
+         fills = list(list(id = "case_polygon", x = src5, color = "#eda100", label = "The polygon they share")),
+         halos = list(list(id = "shares", x = shares5, label = "Streams given a share")),
+         notes = rbind(on_seg(s5p, s5$linear_feature_id[s5$focus],
+                              paste0("A share of ", about(s5$shared_area_ha[s5$focus]), "\n(the median across BC)"), "bottom-left"),
+                       on_seg(s5p, src5$linear_feature_id, "Keeps the rest", "top-right")))
+```
+
+<details><summary>Details</summary>
+
+1,898 segments carry a length share (181,075 ha in all, median 14 ha). Segment `r s5$linear_feature_id[s5$focus]` (SHEK) is one of the two middle values of the 1,898 shares: `r ha(s5$shared_area_ha[s5$focus], 1)` from polygon `r src5p$polygon` (`r ha(src5$area_ha)`), which gives `r nrow(sh5)` segments `r ha(sum(sh5$share_ha), 1)` and keeps the rest on segment `r src5p$given_to`.
+
+</details>
+
+## Where the mapped network has a gap
+
+```{r case6}
+s6p <- prep_streams(s6)
+t6 <- s6p[s6p$linear_feature_id == j6x$downstream_id, ]
+jump6 <- sf::st_nearest_points(mouth(j6x), albers(t6))
+```
+
+Some streams end in the atlas without touching another: a gap in the mapping. Where the atlas shows where the water goes next, the tree carries the area across: here `r round(as.numeric(sf::st_length(jump6)))` m to the next stream. Where it does not, the area stops: the second stream ends at the Alaska border, and the atlas maps nothing beyond it.
+
+**Verdict:** right for what is mapped. The water does not stop at the border; the map does.
+
+```{r case6-map, fig.height = 5}
+case_map(view_of(rbind(j6x["linear_feature_id"], o6x["linear_feature_id"], t6["linear_feature_id"])), "positron",
+         streams = s6p[s6p$tree, ], other = s6p[!s6p$tree, ],
+         halos = list(list(id = "dead_ends", x = rbind(j6x["linear_feature_id"], o6x["linear_feature_id"]),
+                           label = "Streams that end in a gap")),
+         lines = list(list(id = "carried", x = sf::st_transform(jump6, 4326), color = "#d55181", width = 2.5,
+                           dash = c(2, 1.5), label = "Area carried across the gap")),
+         notes = rbind(note(sf::st_line_sample(jump6, sample = 0.5), paste0("Carried ", round(as.numeric(sf::st_length(jump6))), " m")),
+                       note(mouth(o6x), "Area stops:\nthe stream leaves BC")))
+```
+
+<details><summary>Details</summary>
+
+Of 473 dead ends, 90 are carried across a gap and 383 are outlets. In TUTR, 212039207 (`r ha(j6x$upstream_area_ha)`), a side channel reached by a fallback junction, is carried to 212039249; its mouth is 351 m from it (the segments come within 42 m further up). 212039334 (`r ha(o6x$upstream_area_ha)`) ends on BC's edge at the Alaska border; its code junction on line 360864386 is 1.6 km away, across ground the atlas does not map. The two mouths are 166 m apart.
+
+</details>
+
+## A small difference from codes out of order
+
+```{r case7}
+s7p <- prep_streams(s7)
+codes7 <- s7p[s7p$linear_feature_id %in% c(212038745, 212038785, 212038783), ]
+codes7$name_lbl <- NA
+```
+
+On one stream in TUTR the tree and the lookup differ by `r ha(u7$lookup_area_ha - u7$upstream_area_ha, 1)`. The stream's codes are out of order: one code appears on two stretches with a different code between them. The tree puts that code's two small polygons on the lower stretch; the lookup counts them on the upper one. Those two polygons are the whole difference.
+
+**Verdict:** explained, a code anomaly the quality check could flag (#57).
+
+```{r case7-map, fig.height = 5}
+case_map(view_of(rbind(s7p[s7p$linear_feature_id %in% c(212038745, 212038783), "linear_feature_id"]), frac = 0.3), "positron",
+         streams = s7p[s7p$tree, ], other = s7p[!s7p$tree, ], polys = p7[!p7$watershed_feature_id %in% two7$watershed_feature_id, ],
+         fills = list(list(id = "two_polygons", x = two7, color = "#eda100", label = "The two polygons")),
+         halos = list(list(id = "segments", x = s7p[s7p$linear_feature_id %in% c(212038745, 212038783), ],
+                           label = "The two stretches with one code")),
+         notes = rbind(on_seg(s7p, 212038783, paste0("Upper stretch\ntree ", ha(u7$upstream_area_ha, 1),
+                                                     "\nlookup ", ha(u7$lookup_area_ha, 1)), "bottom-left"),
+                       on_seg(s7p, 212038745, "Lower stretch, same code:\nthe tree puts the\ntwo polygons here", "top"),
+                       on_seg(s7p, 212038785, "A different\ncode between", "bottom")))
+```
+
+<details><summary>Details</summary>
+
+Segment 212038783 (blue line 360860536, measure 667) and 212038745 (measure 314) share local code `…077907`; 212038785 at measure 506 has `…059087`. Polygons 8628560 (0.214 ha) and 8632200 (1.418 ha) go to 212038745; their 1.632 ha is the difference. `qa_area.sql` classes 212038785 "local codes out of order" but not 212038783 (#57).
+
+</details>
+
+## The share of the confluence a side channel takes
+
+Where a side channel rejoins its river, a stream-temperature model weights the two by the land draining through each. With the tree's areas most side channels take a small share; with the lookup's, nearly every one takes half, because it is given its river's area.
+
+```{r chart, fig.height = 3.8, fig.width = 8, fig.cap = "Places where a side channel rejoins main flow, by the share of the flow it takes there, with the tree's areas and with the lookup's. Lookup: the 16,034 places where every stream joining has a lookup row (711 left out)."}
+library(ggplot2)
+bands <- c(0, 0.01, 0.2, 0.45, 0.55, 1.000001)
+band_labels <- c("under 1%", "1 to 20%", "20 to 45%", "45 to 55%", "over 55%")
+d <- rbind(data.frame(area = "tree's areas", band = cut(cs$share_tree, bands, band_labels, right = FALSE)),
+           data.frame(area = "lookup's areas", band = cut(na.omit(cs$share_lookup), bands, band_labels, right = FALSE)))
+d <- as.data.frame(table(d$area, d$band))
+names(d) <- c("area", "band", "n")
+d$pct <- 100 * d$n / ave(d$n, d$area, FUN = sum)
+d$area <- factor(d$area, c("tree's areas", "lookup's areas"))
+ggplot(d, aes(band, pct, fill = area)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.75) +
+  geom_text(aes(label = paste0(round(pct), "%")), position = position_dodge(width = 0.8), vjust = -0.4, size = 3.2,
+            colour = "#2b2a28") +
+  scale_fill_manual(values = c("tree's areas" = "#2a78d6", "lookup's areas" = "#eb6834"), name = NULL) +
+  scale_y_continuous(labels = function(x) paste0(x, "%"), expand = expansion(mult = c(0, 0.12))) +
+  labs(x = "share of the flow the side channel takes", y = "places") +
+  theme_minimal(base_size = 11) +
+  theme(panel.grid.major.x = element_blank(), panel.grid.minor = element_blank(), legend.position = "top")
+```
+
+<details><summary>Details</summary>
+
+16,745 places where a side channel flows into main flow; with the tree's areas the median share is `r fmt(100 * median(cs$share_tree), 1)`% and 15,864 take under a fifth; with the lookup's, the median is `r fmt(100 * median(cs$share_lookup, na.rm = TRUE))`%. Share: the side channel's area over the areas of all segments flowing into the same segment (`sql/confluence_share.sql`).
+
+</details>
+
+## What this leaves for #53
+
+The side-channel rule rarely gives land to a side channel: across BC it mostly moves pieces of lakes and rivers onto lines drawn through them (case 3). Land beside a side channel, the bars and islands between channels, almost always stays with the river. Whether it should, decided perhaps from mapped floodplain rather than a midpoint, is #53's question. The other cases leave nothing for #53: case 7 is a code anomaly (#57) and case 6 is the edge of the atlas.
+
+The page's key figures are held to the extracts by a `checks` chunk when it renders, and to `extras/mainflow_tree/README.md` where it quotes one; the other figures were measured against the database on 2026-11-20, and case 3's on 2026-12-02 and 2026-12-03.
