@@ -2,7 +2,7 @@
 
 mode: branch
 ended: enumeration
-rounds: 3
+rounds: 6
 inside-fix: yes
-reviewed: 7a5873d8563f1664e2edfd35e68b39a9a925a307
-set: every numeric or factual claim in the article's prose, chart caption, README Article section and SQL comments (round 3's enumeration)
+reviewed: f2741ce0ff4e88ef9347076586ad52fbccabaa1e
+set: every claim the round-5 fixes touched and every copy of those facts in tracked text and #53's body (round 6's enumeration, 36 claims; round 5 enumerated the whole page, 111 claims)
