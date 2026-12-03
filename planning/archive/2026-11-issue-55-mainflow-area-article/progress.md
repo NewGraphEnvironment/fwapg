@@ -26,3 +26,4 @@
 
 - Article simplified for readability (one point per case, Details, summary table, focused maps, bar chart). Case 3 rebuilt: its polygons were pieces of Morice Lake on a lake-arm construction line (edge type 1475, `waterbody_key`); it now maps land polygon 9964564, the one land polygon a single-line side channel takes in the floodplain groups. #53, the research file and the README corrected.
 - 2026-12-03: review round 4 over the rewrite; prose fixes (case 3 verdict, 227 single-line side channels, case 5's share range, case 1's "above this point", research file's stale item).
+- 2026-12-03: review rounds 5 and 6. Round 5 found case 3 counted five of the 23 floodplain groups: over all 23, 20 land polygons go to single-line side channels, in 8 groups (9964564 is one, no longer "the one"). Round 6 verified the fixes; the 1,040 m is two side-channel lines (583 m on 360213244). Review ended by round 6's enumeration.

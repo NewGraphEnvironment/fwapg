@@ -201,7 +201,7 @@ need(nrow(g3x) == 1 && g3x$edge_type == 1100 && g3x$blue_line_key == 360213244 &
      "case 3: the segment it went to is on single-line side channel 360213244")
 sc3x <- albers(s3[s3$tree & s3$source %in% c("reattached", "followed") & s3$edge_type %in% c(1100, 1150), ])
 need(near(sum(as.numeric(sf::st_length(sf::st_intersection(sf::st_geometry(sc3x), sf::st_geometry(albers(a3x)))))), 1040, 5),
-     "case 3: 1,040 m of side channel runs through it")
+     "case 3: 1,040 m of tree side channel (two lines) runs through it")
 need(nrow(fp3) > 0 && near(as.numeric(sf::st_area(sf::st_intersection(sf::st_geometry(albers(a3x)), sf::st_union(albers(fp3))))) /
                              as.numeric(sf::st_area(albers(a3x))), 0.71, 0.01),
      "case 3: 71% of it lies in the mapped floodplain")
@@ -354,7 +354,7 @@ side3_in <- sum(as.numeric(sf::st_length(sf::st_intersection(
 side3$name_lbl <- "side channel"
 ```
 
-The tree gives land to a side channel only when the side channel runs through it and its own river does not. Across BC that rule mostly moves water: of the 1,820 polygons it places, 1,577 are pieces of lakes and rivers placed on lines drawn through them, and 243 are land. In the 23 watershed groups with mapped floodplain it gives 20 land polygons to single-line side channels, in 8 of the groups. This one, in MORR, is `r about(a3$area_ha)`, with `r fmt(round(side3_in, -1))` m of side channel through it, `r fmt(100 * fp3_share)`% of it in the mapped floodplain (green outline).
+The tree gives land to a side channel only when the side channel runs through it and its own river does not. Across BC that rule mostly moves water: of the 1,820 polygons it places, 1,577 are pieces of lakes and rivers placed on lines drawn through them, and 243 are land. In the 23 watershed groups with mapped floodplain it gives 20 land polygons to single-line side channels, in 8 of the groups. This one, in MORR, is `r about(a3$area_ha)`, with `r fmt(round(side3_in, -1))` m of side channel through it (on two side-channel lines), `r fmt(100 * fp3_share)`% of it in the mapped floodplain (green outline).
 
 **Verdict:** plausible for this polygon: the side channel runs through the middle of it, and 71% of it is mapped floodplain. The larger finding is the count: land beside side channels almost always stays with the river, and whether it should is the open question for #53.
 
