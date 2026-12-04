@@ -23,9 +23,9 @@ set -euo pipefail
 # removes nechako.ssn. A signal to the script alone waits for the step running
 # (R included) to end, so the lock is held until then. Not covered by any of this:
 # a kill -9 (no line, a lock the next run takes over, perhaps this run's
-# nechako.ssn), any other signal, a fault before the traps are armed, a second
-# signal before the handler's first command, a runs.log that cannot be written
-# (the handler says so on stderr), and a nechako.ssn that cannot be removed.
+# nechako.ssn), any other signal, a fault before the traps are armed, a signal in
+# the moment before the handler's first command, a runs.log that cannot be
+# written (the handler says so on stderr), and a nechako.ssn that cannot be removed.
 
 name=nechako
 wscode=100.567134
@@ -49,9 +49,8 @@ start=$(date +%s)
 # a line R never printed (it failed first, or never ran) is left out
 logline() { [ -f "$dir/build.log" ] && grep -o "^$1: .*" "$dir/build.log" | head -1 || true; }
 on_exit() {
-  # first, a signal must not stop the handler, nor a reader of stdout that has
-  # gone (a closed tee, head): a trap's exit, run in here, would end it with no
-  # line, the lock held, and the status the handler came in with
+  # first, so that neither a signal nor a reader of stdout that has gone (a
+  # closed tee, head) stops the handler before its line and exit "$final"
   trap '' PIPE HUP INT QUIT TERM
   local summary r
   # a command that fails in here (rm of the lock, the stderr fallback) must not

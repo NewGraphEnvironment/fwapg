@@ -188,7 +188,7 @@ closed, both now give `$final` and a line. It found two edges:
 - **Inside d67184e:** `set +e` came before the signal-ignore. That widened, by one command, the moment in
   which a second signal ends the handler with no line, the lock held and status 0. The ignore is now the
   handler's first command. The moment between bash starting the handler and that command cannot be closed
-  from the script, so the header names it.
+  from the script, so the header names it (round 12: for any signal in that moment, not only a second one).
 - **Since round 7:** a `.ssn` the handler cannot remove (a read-only data/) survives, because of the
   `|| true`. The header now names it among what it does not cover.
 
@@ -202,7 +202,23 @@ Re-run under `/bin/bash`, with round 11's fix and the same stubs:
 | failed check, TERM inside the handler's `rm` of the `.ssn` | 1, line, lock released |
 | failed check, QUIT inside the handler's `rm` of the `.ssn` | 1, line, lock released |
 
-### Every claim in ssn_build.sh's comments, at round 11's fix
+### Round 12 (2026-12-04), at c24a050 and then with round 12's fix
+
+Round 12 found no defect in c24a050's code. With the ignore first, a delay inserted after it, and a TERM,
+QUIT or INT landing there, the run still gave rc 1, a line and the lock released. Every exit row it re-ran
+matched. Both findings were in text c24a050 wrote:
+
+- **The handler comment's consequence clause** ("would end it with no line, the lock held") was false for
+  PIPE. The handler's only stdout write comes after the line and the lock removal. That comment had now been
+  reworded twice, so it was cut to the property, which round 12 measured: neither a signal nor a gone reader
+  stops the handler before its line and `exit "$final"`.
+- **"A second signal"** in the header was too narrow. A run that exits on its own and then gets a single
+  signal at that instant hits the same moment. It now reads "a signal in the moment before the handler's
+  first command".
+
+Round 12 changed comments only, with no code change, so no exit row could move.
+
+### Every claim in ssn_build.sh's comments, at round 12's fix
 
 | line | claim | evidence |
 |---|---|---|
@@ -217,23 +233,23 @@ Re-run under `/bin/bash`, with round 11's fix and the same stubs:
 | 21-22 | neither the status nor the line says why | round 8 (three causes, one line) |
 | 22-23 | every run that logs a line and does not exit 0 removes `nechako.ssn` | rounds 7-8's tables and round 11's: R exits 1, TERM in R, reader gone, TERM or QUIT in the handler; one that cannot be removed is outside (line 28) |
 | 23-24 | a signal to the script alone waits for the running step | rows 15 and 13 (HUP alone); bash waits for its foreground child |
-| 24-28 | not covered: kill -9, any other signal, a fault before the traps, a second signal before the handler's first command, a runs.log that cannot be written, a nechako.ssn that cannot be removed | stated as outside, not claimed; round 9 (USR1, ALRM: a line, then killed by the signal); round 10 (runs.log read-only: `could not append` on stderr); round 11 (a read-only data/ leaves the `.ssn`; the signal-ignore is the handler's first command, line 55, and the moment before it cannot be closed from the script) |
+| 24-28 | not covered: kill -9, any other signal, a fault before the traps, a signal in the moment before the handler's first command, a runs.log that cannot be written, a nechako.ssn that cannot be removed | stated as outside, not claimed; round 9 (USR1, ALRM: a line, then killed by the signal); round 10 (runs.log read-only: `could not append` on stderr); round 11 (a read-only data/ leaves the `.ssn`; the signal-ignore is the handler's first command, line 54, and the moment before it cannot be closed from the script) |
 | 32-33 | memory and subset size | `findings.md`, Build; README |
-| 42-45 | armed once the lock is held, every exit but those outside goes through the handler, which exits `$final` | the traps on lines 92-97 follow the pid write on line 91; the handler ignores signals (round 8), so its `exit "$final"` is reached |
+| 42-45 | armed once the lock is held, every exit but those outside goes through the handler, which exits `$final` | the traps on lines 91-96 follow the pid write on line 90; the handler ignores signals (round 8), so its `exit "$final"` is reached |
 | 49 | a line R never printed is left out | `logline`'s `grep -o` prints nothing; rows 3-9 have empty fields |
-| 52-54 | a closed stdout or a signal must not stop the handler | row 16; round 8; round 9 (QUIT added to the ignore list) |
-| 57-58 | a failing command in the handler does not stop it before its line and `exit "$final"` | `set +e` on line 59; round 10 (lock directory read-only: a line, `exit=$final`) |
-| 60-61 | bash 3.2 keeps a failed write's text and puts it in the next `$( )` | round 6 (minimal repro on 3.2.57, not on 5.3.9) |
-| 63-65 | the object is removed while the lock is held | the `.ssn` is removed before the lock in `on_exit` |
-| 68-70 | R's status from the subshell when R ends; none when the subshell died | row 15 (R returned: 0); round 9 (R got TERM: 143); round 6 (SIGKILL: 137; group TERM: none) |
-| 78-80 | the lock is shared and per checkout | the lock path; fwapg#63 |
-| 99 | a NULL result fails | `qa`'s `grep -qv '\|t$'` on `name\|` |
-| 110-111 | earlier outputs removed, and who reads them | round 6's "4 + stale" row; README lines 7-9 |
-| 114 | the version is checked before the database is written | the check (lines 116-117) comes before the first write, the DROP TABLE (line 121) |
-| 123 | HEADER MATCH refuses a reordered CSV | round 2's test |
-| 127 | the subset and its tests run in one session | one `$PSQL` with two `-f` |
-| 140-141 | each site sits on its own segment | `findings.md`, Build: 22 sites each snapped onto its own segment |
-| 152-153 | R's status reaches the log line when the script was signalled | row 15 |
+| 52-53 | neither a signal nor a gone stdout reader stops the handler before its line and `exit "$final"` | the ignore is the handler's first command (line 54); row 16; rounds 8, 9, 11 and 12 (signals and `\| head -1` inside the handler: a line, the lock released) |
+| 56-57 | a failing command in the handler does not stop it before its line and `exit "$final"` | `set +e` on line 58; round 10 (lock directory read-only: a line, `exit=$final`) |
+| 59-60 | bash 3.2 keeps a failed write's text and puts it in the next `$( )` | round 6 (minimal repro on 3.2.57, not on 5.3.9) |
+| 62-64 | the object is removed while the lock is held | the `.ssn` is removed before the lock in `on_exit` |
+| 67-69 | R's status from the subshell when R ends; none when the subshell died | row 15 (R returned: 0); round 9 (R got TERM: 143); round 6 (SIGKILL: 137; group TERM: none) |
+| 77-79 | the lock is shared and per checkout | the lock path; fwapg#63 |
+| 98 | a NULL result fails | `qa`'s `grep -qv '\|t$'` on `name\|` |
+| 109-110 | earlier outputs removed, and who reads them | round 6's "4 + stale" row; README lines 7-9 |
+| 113 | the version is checked before the database is written | the check (lines 115-116) comes before the first write, the DROP TABLE (line 120) |
+| 122 | HEADER MATCH refuses a reordered CSV | round 2's test |
+| 126 | the subset and its tests run in one session | one `$PSQL` with two `-f` |
+| 139-140 | each site sits on its own segment | `findings.md`, Build: 22 sites each snapped onto its own segment |
+| 151-152 | R's status reaches the log line when the script was signalled | row 15 |
 
 The same exposure in `../ssnbler_check.sh` cannot be reached. Its handler does call `$(workers)`, but its only
 builtin write to stdout is its last line (`echo "$summary" || true`), after R has returned. By then `pid` is
