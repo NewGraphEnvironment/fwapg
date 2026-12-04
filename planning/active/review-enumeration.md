@@ -70,6 +70,31 @@ All of this was re-run in a worktree under `/bin/bash` with the same stubs:
 The bug was put back to check the test: the a98cdc2 script, with the same row 16, wrote no line, exited 1 and
 printed `check: unbound variable`.
 
+### Round 7 (2026-12-04), at 80a022d and then with round 7's fix
+
+Round 7 measured two problems in round 6's fix.
+
+- **141 is not "stdout's reader gone".** A child process that meets the closed reader first gives 1. A closed
+  stderr while a check fails gives 141. The header now says that 1 or 141 means a reader went away, and that
+  the stage on the log line, not 1 alone, says whether a check failed.
+- **This run's own `nechako.ssn`.** `ssn_assemble()` writes it before `ssn_check()` and the distance matrices
+  run, so a run that stopped after that point left it in place. The handler now removes it on every run that
+  does not exit 0, while the lock is still held.
+
+Re-run in a worktree under `/bin/bash`, with a stub R that writes the `.ssn`:
+
+| fault | exit | runs.log | `nechako.ssn` |
+|---|---|---|---|
+| none | 0 | `stage=done r_exit=0` | present |
+| R writes the `.ssn` and then exits 1 | 1 | `stage=done r_exit=1` | absent |
+| TERM to the script alone while R runs (row 15) | 143 | `stage=ssnbler r_exit=0` | absent |
+| stdout's reader gone (row 16), after a clean run | 141 | `stage=subset r_exit=none` | absent |
+
+The bug was put back to check the test: the 80a022d script, with R writing the `.ssn` and then exiting 1, left
+the `.ssn` in place. My first probe of this was wrong in the other direction, because its stub wrote argument
+4 (`lsn/`) where the `.ssn` path is argument 5. It read "absent" on a clean run, and it was fixed before the
+table above was measured.
+
 The same exposure in `../ssnbler_check.sh` cannot be reached. Its handler does call `$(workers)`, but its only
 builtin write to stdout is its last line (`echo "$summary" || true`), after R has returned. By then `pid` is
 gone, so `stop_run` makes no call to `$(workers)`.

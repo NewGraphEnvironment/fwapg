@@ -17,8 +17,9 @@ set -euo pipefail
 # holds the lock. Every other run appends one line to data/runs.log, from the EXIT
 # handler, with the stage it reached, and exits 0 when the SSN object is built and
 # every check passed, 1 when anything failed (a check, the server version, psql,
-# ogr2ogr, R), 129, 130 or 143 on HUP, INT or TERM, and 141 when the reader of
-# its stdout has gone (a closed tee, head). A signal to the script alone
+# ogr2ogr, R), 129, 130 or 143 on HUP, INT or TERM, and 1 or 141 when a reader of
+# its output has gone (a closed tee, head), so 1 alone does not say a check failed:
+# the line's stage does. A run that does not exit 0 leaves no nechako.ssn. A signal to the script alone
 # waits for the step running (R included) to end, so the lock is held until then;
 # a kill -9 leaves no line and a lock the next run takes over, as
 # ../ssnbler_check.sh's does.
@@ -64,6 +65,10 @@ on_exit() {
   # bash 3.2 keeps the text of a stdout write that failed and puts it at the head
   # of the next $( ), here r and summary; a write to /dev/null empties it first
   echo > /dev/null 2>&1 || true
+  # ssn_assemble writes the object before its check and distance matrices, so a
+  # run that stops after it would leave one for ssn_compare.R to read; removed
+  # while the lock is held, so no other run's object is
+  [ "$final" -eq 0 ] || rm -rf "$dir/$name.ssn" || true
   rm -rf "$lock"
   # R's own status, which the subshell around it writes when R returns, whatever
   # happened to this script meanwhile; none when R never returned
