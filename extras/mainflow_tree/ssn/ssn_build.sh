@@ -17,13 +17,13 @@ set -euo pipefail
 # holds the lock. Every other run appends one line to data/runs.log, from the EXIT
 # handler, with the stage it reached, and exits 0 when the SSN object is built and
 # every check passed, 1 when anything failed (a check, the server version, psql,
-# ogr2ogr, R), 129, 130 or 143 on HUP, INT or TERM, and 1 or 141 when a reader of
-# its output has gone (a closed tee, head). Neither the status nor the line says
-# why a run stopped. Every run that logs a line and does not exit 0 removes
-# nechako.ssn. A signal to the script alone
-# waits for the step running (R included) to end, so the lock is held until then;
-# a kill -9 leaves no line, a lock the next run takes over and perhaps this run's
-# nechako.ssn, as ../ssnbler_check.sh's leaves no line and a lock.
+# ogr2ogr, R), 129, 130, 131 or 143 on HUP, INT, QUIT or TERM, and 1 or 141 when
+# a reader of its output has gone (a closed tee, head). Neither the status nor the
+# line says why a run stopped. Every run that logs a line and does not exit 0
+# removes nechako.ssn. A signal to the script alone waits for the step running
+# (R included) to end, so the lock is held until then. Not covered by any of this:
+# a kill -9 (no line, a lock the next run takes over, perhaps this run's
+# nechako.ssn), any other signal, and a fault before the traps are armed.
 
 name=nechako
 wscode=100.567134
@@ -36,6 +36,39 @@ cd "$(dirname "$0")"
 PSQL="psql $DATABASE_URL -v ON_ERROR_STOP=1 -v wscode=$wscode"
 dir=data
 mkdir -p "$dir"
+
+# The handler, armed as soon as the lock is held: from then every exit, set -e's
+# included, goes through it, but for those the header puts outside, and it exits
+# with $final and nothing else: 1 unless the run reached its end clean (0) or a
+# signal trap set it.
+final=1
+stage=start
+start=$(date +%s)
+# a line R never printed (it failed first, or never ran) is left out
+logline() { [ -f "$dir/build.log" ] && grep -o "^$1: .*" "$dir/build.log" | head -1 || true; }
+on_exit() {
+  local summary r
+  # a reader of stdout that has gone (a closed tee, head) must not stop the
+  # handler, and nor may a signal: its trap's exit, run in here, would end the
+  # handler with no line, the lock held, and the status the handler came in with
+  trap '' PIPE HUP INT QUIT TERM
+  # bash 3.2 keeps the text of a stdout write that failed and puts it at the head
+  # of the next $( ), here r and summary; a write to /dev/null empties it first
+  echo > /dev/null 2>&1 || true
+  # ssn_assemble writes the object before its check and distance matrices, so a
+  # run that stops after it would leave one for ssn_compare.R to read; removed
+  # while the lock is held, so no other run's object is
+  [ "$final" -eq 0 ] || rm -rf "$dir/$name.ssn" || true
+  rm -rf "$lock"
+  # R's own status, which the subshell around it writes when R ends, whatever
+  # happened to this script meanwhile; none when the subshell did not live to
+  # write it
+  r=$(logline r_exit); r=${r#r_exit: }
+  summary="$(date -u '+%FT%TZ') $name wscode=$wscode exit=$final stage=$stage r_exit=${r:-none} minutes=$((($(date +%s) - start + 59) / 60)) $(logline lines) $(logline afv) $(logline ssnbler)"
+  echo "$summary" >> "$dir/runs.log" || echo "could not append to $dir/runs.log" >&2
+  echo "$summary" 2> /dev/null || true
+  exit "$final"
+}
 
 # one SSNbler run at a time, shared with ../ssnbler_check.sh: several large
 # networks in memory at once crashed a machine (fwapg#2). The lock is per
@@ -51,41 +84,10 @@ if ! mkdir "$lock" 2> /dev/null; then
   echo "taking over the lock of a run that is gone (pid ${holder:-unknown})" >&2
 fi
 echo $$ > "$lock/pid"
-
-# From here every exit, set -e's included, goes through the EXIT handler, which
-# exits with $final and nothing else: 1 unless the run reached its end clean
-# (0) or a signal trap below set it.
-final=1
-stage=start
-start=$(date +%s)
-# a line R never printed (it failed first, or never ran) is left out
-logline() { [ -f "$dir/build.log" ] && grep -o "^$1: .*" "$dir/build.log" | head -1 || true; }
-on_exit() {
-  local summary r
-  # a reader of stdout that has gone (a closed tee, head) must not stop the
-  # handler, and nor may a signal: its trap's exit, run in here, would end the
-  # handler with no line, the lock held, and the status the handler came in with
-  trap '' PIPE HUP INT TERM
-  # bash 3.2 keeps the text of a stdout write that failed and puts it at the head
-  # of the next $( ), here r and summary; a write to /dev/null empties it first
-  echo > /dev/null 2>&1 || true
-  # ssn_assemble writes the object before its check and distance matrices, so a
-  # run that stops after it would leave one for ssn_compare.R to read; removed
-  # while the lock is held, so no other run's object is
-  [ "$final" -eq 0 ] || rm -rf "$dir/$name.ssn" || true
-  rm -rf "$lock"
-  # R's own status, which the subshell around it writes when R returns, whatever
-  # happened to this script meanwhile (137 when R was killed); none when the
-  # subshell did not live to write it
-  r=$(logline r_exit); r=${r#r_exit: }
-  summary="$(date -u '+%FT%TZ') $name wscode=$wscode exit=$final stage=$stage r_exit=${r:-none} minutes=$((($(date +%s) - start + 59) / 60)) $(logline lines) $(logline afv) $(logline ssnbler)"
-  echo "$summary" >> "$dir/runs.log" || echo "could not append to $dir/runs.log" >&2
-  echo "$summary" 2> /dev/null || true
-  exit "$final"
-}
 trap 'on_exit' EXIT
 trap 'final=129; exit' HUP
 trap 'final=130; exit' INT
+trap 'final=131; exit' QUIT
 trap 'final=143; exit' TERM
 trap 'final=141; exit' PIPE
 
@@ -142,7 +144,7 @@ ogr2ogr -f GPKG "$dir/sites.gpkg" PG:"$DATABASE_URL" -nln sites -sql \
    ORDER BY s.prior_code"
 
 stage=ssnbler
-# R's status is written into build.log by the subshell when R returns, so the log
+# R's status is written into build.log by the subshell when R ends, so the log
 # line reports it even when this script was signalled while R ran
 ( r=0; Rscript ssn_build.R "$dir/edges.gpkg" "$dir/sites.gpkg" "$dir/lsn" "$dir/$name.ssn" || r=$?; printf '\nr_exit: %s\n' "$r" ) > "$dir/build.log" 2>&1
 cat "$dir/build.log"
