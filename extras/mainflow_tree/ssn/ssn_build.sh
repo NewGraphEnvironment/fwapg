@@ -57,7 +57,8 @@ start=$(date +%s)
 Rscript ssn_sites.R "$dir/sites.csv"
 $PSQL -qX -c "DROP TABLE IF EXISTS fwapg.mainflow_tree_ssn_sites" \
   -c "CREATE TABLE fwapg.mainflow_tree_ssn_sites (station_number text PRIMARY KEY, prior_code text NOT NULL, name text, lon double precision NOT NULL, lat double precision NOT NULL, linear_feature_id bigint, reason text)"
-$PSQL -qX -c "\copy fwapg.mainflow_tree_ssn_sites FROM '$dir/sites.csv' WITH (FORMAT csv, HEADER)"
+# HEADER MATCH refuses a CSV whose columns are not the table's, in its order
+$PSQL -qX -c "\copy fwapg.mainflow_tree_ssn_sites FROM '$dir/sites.csv' WITH (FORMAT csv, HEADER MATCH)"
 qa $PSQL -qtXA -f sql/ssn_sites.sql
 
 # the subset and its tests in one session: the tests read its node table
@@ -87,7 +88,10 @@ Rscript ssn_build.R "$dir/edges.gpkg" "$dir/sites.gpkg" "$dir/lsn" "$dir/$name.s
 cat "$dir/build.log"
 final=1
 [ "$r_rc" -eq 0 ] && grep -q '^result: ok' "$dir/build.log" && final=0
-summary="$(date -u '+%FT%TZ') $name wscode=$wscode exit=$final r_exit=$r_rc minutes=$((($(date +%s) - start + 59) / 60)) $(grep -o '^lines: .*' "$dir/build.log" | head -1) $(grep -o '^afv: .*' "$dir/build.log" | head -1) $(grep -o '^ssnbler: .*' "$dir/build.log" | head -1)"
+# a line R never printed (it failed first) is left out, not a reason to exit
+# before the run is logged: grep finding nothing exits 1, and set -e would stop here
+logline() { grep -o "^$1: .*" "$dir/build.log" | head -1 || true; }
+summary="$(date -u '+%FT%TZ') $name wscode=$wscode exit=$final r_exit=$r_rc minutes=$((($(date +%s) - start + 59) / 60)) $(logline lines) $(logline afv) $(logline ssnbler)"
 echo "$summary" >> "$dir/runs.log"
 echo "$summary"
 exit "$final"
