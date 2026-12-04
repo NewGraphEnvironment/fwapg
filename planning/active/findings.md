@@ -75,7 +75,27 @@ Two changes from the plan, both mechanism:
 Guard check: the same build fed the edges less one stub fails with "1766 edges differ from the whole tree's
 additive function value" (largest difference 0.0074), exit 1.
 
+## Reference rerun (Phase 3)
+
+`ssn/reference/reference_rebuild.sh`, 2026-12-04: 2 min 9 s from a fresh clone of fish-passage-22b at e141e05,
+outputs byte-identical to the scratch run. Only `if_else2` of poispkgs was needed for lines 6-606. Stand-ins had
+to match the API in three ways the first runs hit: an empty result in EPSG:4326 (two points have no stream within
+250 m: SLS, which the script drops, and CSC), the geometry column named `geometry`, and XYZ geometry.
+
+- 22 sites, the same 22 as the tree's (CSC drops in both). SFL and ESR on one segment (701115554).
+- 233 merged segments. Chilako connector: 700629200 and 700629554, edge type 1450, 37-38 km from the point the
+  script measures from (it sorts by measure, then keeps two). The matrices are built from watershed codes and
+  measures, so they do not depend on it.
+- First query: UNRS 10,089 and FRAN 12,641 rows, over the API's default limit of 10,000.
+- 54 flow-connected pairs of 231.
+
+The plan review (`review-62.md`) showed the reference model uses no weight matrix and its area comes from
+HydroBASINS (0 rows here). The plan was corrected: area and W not rerun, no reference SSN object; the
+like-for-like fit is the Stan model's covariance on each network's H.
+
 ## Errors Encountered
 
 | Error | Resolution |
 |-------|------------|
+| reference rerun: `arguments have different crs` in `rbind` | a site with no stream within 250 m returned an sf with no CRS; the stand-in sets EPSG:4326 on an empty result, as the API did |
+| reference rerun: `Column geometry is not found` | the API names the geometry column `geometry`; the stand-in renames `geom` |

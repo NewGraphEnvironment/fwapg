@@ -98,23 +98,32 @@ What the exploration found, and what it changed:
 
 ## Phase 3: Reference network
 
-- [ ] In scratch, from fish-passage-22b@e141e05, run `SSN-distances-temp.R`'s logic with only its I/O pointed at
-      the local database, on the 6426024 sites. Write the I/O changes and any defect met to `findings.md`
-- [ ] Commit its outputs to `ssn/reference/`: segments with area (GeoJSON, as `article/extracts/` does), the
-      site table, and the H, D, flow-connection and W matrices (CSV), with a README giving the source commit
-      and what was changed
-- [ ] Build a reference SSN object from those segments and areas with the same SSNbler steps, and check that
-      its W matches the reference's own W
+Corrected after the plan review (planning/active/review-62.md), 2026-12-04: the reference's area comes from
+HydroBASINS (`postgisftw.hydroshed`), not the FWA, and its model (`ssn-air2stream.stan`) never uses the weight
+matrix: its covariance is `var_td * exp(-3 H / alpha_td)` plus a nugget on every pair. So area and W are not
+rerun, no reference SSN object is built, and the like-for-like fit is that covariance on each network's H.
+
+- [x] Rerun `SSN-distances-temp.R`'s network and distance lines (6-606, 712-719) unchanged, with only data access
+      pointed at the local database, on the 6426024 sites: `ssn/reference/reference_rebuild.sh` clones e141e05,
+      cuts the lines and sources them under `reference_rebuild.R`'s stand-ins
+- [x] Commit its outputs to `ssn/reference/` (sites; H, D, flow-connection and euclidean matrices; segments
+      without geometry; the Chilako connector), with a README giving the source commit, what was replaced, what
+      was not rerun and why, and the defects the rerun met
 
 ## Phase 4: Compare
 
 - [ ] `ssn/ssn_data.R`: daily water temperature (`wet_temp_daily`) and air temperature (`cd_extract_daily`) at
-      the 23 sites, reduced to the per-site response and covariate, to `ssn/results/site_data.csv`
+      the 22 sites both networks hold, reduced to the per-site response and covariate, to
+      `ssn/results/site_data.csv`
 - [ ] `ssn/ssn_compare.R`, writing CSVs under `ssn/results/`:
-  - sites placed (tree segment against the reference's index point);
-  - each matrix pair, tree against reference, every difference classed as network (connection or
-    distance), weights (W with the same connection) or sites;
-  - the SSN2 fit on both objects: covariance parameters, fixed effects, LOOCV RMSE (`SSN2::loocv`)
+  - sites placed: the tree's segment against the reference's index point (SFL and ESR share one in the
+    reference);
+  - each matrix pair (H, D, flow connection), tree against reference, every difference classed as network
+    (connection or distance with both sites on the same stream) or sites (placement);
+  - the reference model's covariance (exponential on H, plus nugget), fitted by ML on the reference's H and on
+    the tree's: parameters, fixed effects, LOOCV RMSE with a refit per fold;
+  - SSN2 on the tree's SSN object, the tree's additions: tail-down + nugget, tail-up (afvArea) + nugget and
+    both, compared by AIC and `SSN2::loocv`
 - [ ] Write-up: `ssn/README.md`, saying where the two differ and why (network, weights or sites), with the
       verdict in `research/fwa_mainflow_tree.md` and a pointer from `extras/mainflow_tree/README.md`
 
@@ -138,8 +147,9 @@ What the exploration found, and what it changed:
 How each change is proved:
 
 - **Subset completeness:** a SQL check that no tree edge flowing into a path edge is missing.
-- **Weights:** SSNbler's `afvArea` on every subset edge equals the whole-tree arithmetic within 1e-9.
+- **Weights:** SSNbler's `afvArea` on every subset edge equals the whole-tree arithmetic within 1e-9, relative.
 - **Topology:** 0 node errors and 1 outlet. Relationships number one fewer than the edges, none flowing into two.
-- **Reference rebuild:** the reference SSN object's W equals the matrix its own script wrote.
-- **Fit:** the tree's and the reference's fits are reported side by side, with LOOCV RMSE on the same 23 sites.
+- **Reference rebuild:** `reference_rebuild.sh` from a fresh clone reproduces the outputs byte for byte, and each
+  cut line range is checked against its first and last line before it runs.
+- **Fit:** the tree's and the reference's fits are reported side by side, with LOOCV RMSE on the same 22 sites.
 

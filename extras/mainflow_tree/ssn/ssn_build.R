@@ -15,7 +15,7 @@
 # path> and its distance matrices written. Exits 1, after printing why, on a node
 # error, more than one outlet, edge relationships that are not one per edge less
 # the outlet, a site that did not land on its own segment, or an additive
-# function value more than 1e-9 from afv_tree.
+# function value more than 1e-9 from afv_tree, relative.
 
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 4) {
@@ -105,9 +105,10 @@ edges <- SSNbler::afv_edges(
   overwrite = TRUE
 )
 # SSNbler's values on the subset, held to the same values over the whole tree:
-# equal only when every sibling of every path edge is in the subset
-off <- abs(edges$afvArea - edges$afv_tree)
-cat(sprintf("afv: %.3g to %.3g, largest difference from the whole tree %.2g\n", min(edges$afvArea), max(edges$afvArea), max(off)))
+# equal only when every sibling of every path edge is in the subset. Relative,
+# since values go down to about 1e-7 and SSN2 uses their ratios.
+off <- abs(edges$afvArea - edges$afv_tree) / edges$afv_tree
+cat(sprintf("afv: %.3g to %.3g, largest relative difference from the whole tree %.2g\n", min(edges$afvArea), max(edges$afvArea), max(off)))
 if (anyNA(off) || max(off) > 1e-9) fail(sum(is.na(off) | off > 1e-9), "edges differ from the whole tree's additive function value")
 
 obs <- SSNbler::afv_sites(list(obs = obs), edges, afv_col = "afvArea", lsn_path = lsn_path, save_local = TRUE, overwrite = TRUE)$obs
