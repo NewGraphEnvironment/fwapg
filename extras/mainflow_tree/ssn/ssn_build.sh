@@ -9,11 +9,15 @@ set -euo pipefail
 #
 # Needs DATABASE_URL, a database with the tree and its upstream area built
 # (../mainflow_tree.sh), wet 0.7.3 or later, and the SSNbler fork ../README.md
-# names. Writes fwapg.mainflow_tree_ssn_sites and fwapg.mainflow_tree_ssn_edges,
-# and under data/: sites.csv, edges.gpkg, sites.gpkg, lsn/, nechako.ssn and
-# build.log, and appends one line to runs.log. Exits 0 when the SSN object is
-# built and every check passed, 1 when a check failed, 2 when another SSNbler run
-# holds the lock or DATABASE_URL is unset.
+# names, on PostgreSQL 15 or later. Writes fwapg.mainflow_tree_ssn_sites and
+# fwapg.mainflow_tree_ssn_edges, and under data/: sites.csv, edges.gpkg,
+# sites.gpkg, lsn/, nechako.ssn and build.log.
+#
+# Exits 2, logging nothing, when DATABASE_URL is unset or another SSNbler run
+# holds the lock. Every other run appends one line to data/runs.log, from the EXIT
+# handler, with the stage it reached, and exits 0 when the SSN object is built and
+# every check passed, 1 when anything failed (a check, the server version, psql,
+# ogr2ogr, R), 130 or 143 on INT or TERM.
 
 name=nechako
 wscode=100.567134
@@ -40,7 +44,26 @@ if ! mkdir "$lock" 2> /dev/null; then
   echo "taking over the lock of a run that is gone (pid ${holder:-unknown})" >&2
 fi
 echo $$ > "$lock/pid"
-trap 'rm -rf "$lock"' EXIT
+
+# From here every exit, set -e's included, goes through the EXIT handler, which
+# exits with $final and nothing else: 1 unless the run reached its end clean.
+final=1
+stage=start
+r_rc=
+start=$(date +%s)
+# a line R never printed (it failed first, or never ran) is left out
+logline() { [ -f "$dir/build.log" ] && grep -o "^$1: .*" "$dir/build.log" | head -1 || true; }
+on_exit() {
+  local summary
+  summary="$(date -u '+%FT%TZ') $name wscode=$wscode exit=$final stage=$stage r_exit=${r_rc:-none} minutes=$((($(date +%s) - start + 59) / 60)) $(logline lines) $(logline afv) $(logline ssnbler)"
+  echo "$summary" >> "$dir/runs.log" || echo "could not append to $dir/runs.log" >&2
+  echo "$summary" || true
+  rm -rf "$lock"
+  exit "$final"
+}
+trap 'on_exit' EXIT
+trap 'final=130; exit' INT
+trap 'final=143; exit' TERM
 
 # a NULL result (a test over no rows) prints "name|" and fails too
 qa() {
@@ -49,11 +72,19 @@ qa() {
   echo "$out"
   if [ -z "$out" ] || grep -qv '|t$' <<< "$out"; then
     echo "a check failed (above); no SSN object built" >&2
-    exit 1
+    exit
   fi
 }
 
-start=$(date +%s)
+# a build.log from an earlier run must not be read as this one's
+rm -f "$dir/build.log"
+
+# HEADER MATCH below needs PostgreSQL 15; checked before anything is written
+stage=server
+v=$($PSQL -tXAc "SHOW server_version_num")
+[ "$v" -ge 150000 ] || { echo "PostgreSQL 15 or later is needed (server_version_num $v)" >&2; exit; }
+
+stage=sites
 Rscript ssn_sites.R "$dir/sites.csv"
 $PSQL -qX -c "DROP TABLE IF EXISTS fwapg.mainflow_tree_ssn_sites" \
   -c "CREATE TABLE fwapg.mainflow_tree_ssn_sites (station_number text PRIMARY KEY, prior_code text NOT NULL, name text, lon double precision NOT NULL, lat double precision NOT NULL, linear_feature_id bigint, reason text)"
@@ -62,10 +93,12 @@ $PSQL -qX -c "\copy fwapg.mainflow_tree_ssn_sites FROM '$dir/sites.csv' WITH (FO
 qa $PSQL -qtXA -f sql/ssn_sites.sql
 
 # the subset and its tests in one session: the tests read its node table
+stage=subset
 qa $PSQL -qtXA -f sql/ssn_subset.sql -f sql/ssn_subset_qa.sql
 n=$($PSQL -tXA -c "SELECT count(*) FROM fwapg.mainflow_tree_ssn_edges")
-[ "$n" -le "$max_lines" ] || { echo "$n lines, more than the $max_lines this script runs serially" >&2; exit 1; }
+[ "$n" -le "$max_lines" ] || { echo "$n lines, more than the $max_lines this script runs serially" >&2; exit; }
 
+stage=export
 rm -f "$dir/edges.gpkg" "$dir/sites.gpkg"
 ogr2ogr -f GPKG "$dir/edges.gpkg" PG:"$DATABASE_URL" -nln edges -sql \
   "SELECT e.linear_feature_id, e.role, e.upstream_area_ha, e.afv_tree, s.geom
@@ -83,15 +116,10 @@ ogr2ogr -f GPKG "$dir/sites.gpkg" PG:"$DATABASE_URL" -nln sites -sql \
      ON g.linear_feature_id = s.linear_feature_id
    ORDER BY s.prior_code"
 
+stage=ssnbler
 r_rc=0
 Rscript ssn_build.R "$dir/edges.gpkg" "$dir/sites.gpkg" "$dir/lsn" "$dir/$name.ssn" > "$dir/build.log" 2>&1 || r_rc=$?
 cat "$dir/build.log"
-final=1
+stage=done
 [ "$r_rc" -eq 0 ] && grep -q '^result: ok' "$dir/build.log" && final=0
-# a line R never printed (it failed first) is left out, not a reason to exit
-# before the run is logged: grep finding nothing exits 1, and set -e would stop here
-logline() { grep -o "^$1: .*" "$dir/build.log" | head -1 || true; }
-summary="$(date -u '+%FT%TZ') $name wscode=$wscode exit=$final r_exit=$r_rc minutes=$((($(date +%s) - start + 59) / 60)) $(logline lines) $(logline afv) $(logline ssnbler)"
-echo "$summary" >> "$dir/runs.log"
-echo "$summary"
-exit "$final"
+exit

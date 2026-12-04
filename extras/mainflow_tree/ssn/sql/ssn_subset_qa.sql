@@ -25,8 +25,9 @@ SELECT 'no tree segment outside the subset flows into a path edge' AS test,
     WHERE p.role = 'path' AND e.linear_feature_id IS NULL
   ) AS result;
 
--- the same, from the area build's own routing (sql/mainflow_tree_area.sql), which
--- this file's nodes did not make. A segment routed into a path edge across a gap
+-- the same, from the area build's own routing (sql/mainflow_tree_area.sql): a
+-- separate build, by the same 1 cm node rule, so it catches a fault in this
+-- file's walk, not one in the rule. A segment routed into a path edge across a gap
 -- (by line or junction) is not in the subset: SSNbler sees no node there, and its
 -- area is in the path edge's already.
 SELECT 'no segment the area build routes into a path edge by node is outside the subset' AS test,

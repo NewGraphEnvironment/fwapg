@@ -20,7 +20,10 @@ here <- args[2]
 # DATABASE_URL, as every script here takes it
 u <- regmatches(Sys.getenv("DATABASE_URL"), regexec("^postgres(ql)?://([^:@/]+)(:([^@/]*))?@([^:/]+)(:([0-9]+))?/([^?]+)", Sys.getenv("DATABASE_URL")))[[1]]
 if (length(u) == 0) stop("DATABASE_URL is not set or not postgresql://user[:password]@host[:port]/db")
-con <- dbConnect(RPostgres::Postgres(), user = u[3], password = u[5], host = u[6], port = if (nzchar(u[8])) as.integer(u[8]) else 5432, dbname = u[9])
+# user and password percent-decoded, as libpq (psql, ogr2ogr) reads them; query
+# parameters (?sslmode=...) are not read here
+con <- dbConnect(RPostgres::Postgres(), user = utils::URLdecode(u[3]), password = utils::URLdecode(u[5]),
+  host = u[6], port = if (nzchar(u[8])) as.integer(u[8]) else 5432, dbname = u[9])
 
 # poispkgs helpers the lines use
 if_else2 <- function(condition, true, false) dplyr::if_else(condition, true, false)
