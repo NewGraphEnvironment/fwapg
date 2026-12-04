@@ -10,9 +10,12 @@
 #   sites.csv     each site's place on the tree against the reference's indexed
 #                 point, and the distance between them
 #   pairs.csv     every pair of sites: flow connection and total hydrologic
-#                 distance (H) on each network, and the class of any difference
+#                 distance (H) on each network, the class of any difference, and
+#                 the group of README.md's table the pair falls in
 #   fits.csv      the reference model's covariance on each network, and SSN2's
-#                 models on the tree: parameters, fixed effects, AIC, LOOCV RMSE.
+#                 models on the tree: parameters, fixed effects, AIC, and LOOCV
+#                 RMSE with the covariance refitted per site (loocv_rmse, ML rows
+#                 only) and kept at the full fit (loocv_rmse_fixed, SSN2's way).
 #                 AIC compares rows of one estmethod only: ML and REML
 #                 likelihoods are not on one scale.
 #
@@ -20,8 +23,8 @@
 # the covariance var_td * exp(-3 H / alpha_td), plus a nugget, and uses no
 # weights. Here that covariance is fitted by maximum likelihood, with the same
 # fixed effects (summer water temperature on summer air temperature), once on the
-# reference's H and once on the tree's, and LOOCV refits it without each site in
-# turn and predicts the site by kriging. The SSN2 models, which the tree's
+# reference's H and once on the tree's, and each site left out in turn is
+# predicted by kriging from the rest. The SSN2 models, which the tree's
 # additive function values make possible, are fitted by REML on the tree only.
 
 args <- commandArgs(trailingOnly = TRUE)
@@ -83,10 +86,16 @@ site_tab <- data.frame(
 write.csv(site_tab, file.path(out, "sites.csv"), row.names = FALSE)
 
 # --- pairs -----------------------------------------------------------------
-# A difference in H is put down to the sites when the two networks' positions of
-# the pair's sites, added together, are far enough apart to explain it; to the
-# network otherwise (a different route, or a different length of the same route)
-apart <- setNames(site_tab$apart_m, sites)
+# class: a pair is put down to the sites when either site is on a different
+# segment on the two networks (its placement, not the route, differs); otherwise
+# to the network's flow connection, then to nothing when H agrees within 1% (route
+# measures against geometry), else to the network's distance.
+# group: the rows of README.md's table, by the sites a pair holds, in this order:
+# SFL (placed on another river), a Chilako site with a site off the Chilako, a site
+# above the reservoir with one below, every other pair.
+moved <- setNames(!site_tab$same_segment, sites)
+chilako <- c("CNE", "CTL", "OFL")
+reservoir <- c("CNR", "LTL", "RSC", "WHC", "WTL")
 ij <- which(upper.tri(tree_H), arr.ind = TRUE)
 pairs <- data.frame(
   site_a = sites[ij[, 1]], site_b = sites[ij[, 2]],
@@ -94,10 +103,12 @@ pairs <- data.frame(
   ref_H_m = round(ref_H[ij], 1), tree_H_m = round(tree_H[ij], 1)
 )
 pairs$diff_m <- pairs$tree_H_m - pairs$ref_H_m
-shift <- apart[pairs$site_a] + apart[pairs$site_b]
-pairs$class <- ifelse(pairs$ref_flow_connected != pairs$tree_flow_connected, "network: connection",
-  ifelse(abs(pairs$diff_m) <= 1, "same",
-    ifelse(abs(pairs$diff_m) <= shift + 1, "sites", "network: distance")))
+pairs$class <- ifelse(moved[pairs$site_a] | moved[pairs$site_b], "sites",
+  ifelse(pairs$ref_flow_connected != pairs$tree_flow_connected, "network: connection",
+    ifelse(abs(pairs$diff_m) <= pmax(1, 0.01 * pairs$ref_H_m), "within 1%", "network: distance")))
+one_of <- function(set) xor(pairs$site_a %in% set, pairs$site_b %in% set)
+pairs$group <- ifelse(pairs$site_a == "SFL" | pairs$site_b == "SFL", "SFL",
+  ifelse(one_of(chilako), "Chilako", ifelse(one_of(reservoir), "reservoir", "other")))
 write.csv(pairs, file.path(out, "pairs.csv"), row.names = FALSE)
 
 # --- the reference model's covariance, by maximum likelihood ---------------
@@ -132,12 +143,19 @@ h_fit <- function(H, y, x) {
        loglik = -best$value, aic = 2 * best$value + 2 * 5, S = S, convergence = best$convergence)
 }
 
-h_loocv <- function(H, y, x) {
+# refit = TRUE refits the covariance without each site; FALSE keeps the parameters
+# fitted on every site, as SSN2's loocv() does, and re-estimates only the fixed
+# effects by GLS on the rest
+h_loocv <- function(H, y, x, refit = TRUE) {
+  full <- if (!refit) h_fit(H, y, x)$par
   pred <- vapply(seq_along(y), function(k) {
-    f <- h_fit(H[-k, -k], y[-k], x[-k])
-    p <- f$par
+    p <- if (refit) h_fit(H[-k, -k], y[-k], x[-k])$par else full
+    S <- p[["sigma_td"]]^2 * exp(-3 * H[-k, -k] / p[["alpha_td_m"]]) + diag(p[["sigma_nug"]]^2, length(y) - 1)
+    X <- cbind(1, x[-k])
+    Si <- solve(S)
+    b <- drop(solve(t(X) %*% Si %*% X, t(X) %*% Si %*% y[-k]))
     c_k <- p[["sigma_td"]]^2 * exp(-3 * H[k, -k] / p[["alpha_td_m"]])
-    drop(f$beta[1] + f$beta[2] * x[k] + c_k %*% solve(f$S, y[-k] - f$beta[1] - f$beta[2] * x[-k]))
+    drop(b[1] + b[2] * x[k] + c_k %*% Si %*% (y[-k] - X %*% b))
   }, 0)
   sqrt(mean((y - pred)^2))
 }
@@ -148,7 +166,8 @@ row_h <- function(network, H) {
     sigma_taildown = f$par[["sigma_td"]], range_taildown_m = f$par[["alpha_td_m"]],
     sigma_tailup = NA, range_tailup_m = NA, sigma_nugget = f$par[["sigma_nug"]],
     intercept = f$beta[1], air_c = f$beta[2], loglik = f$loglik, aic = f$aic,
-    loocv_rmse = h_loocv(H, y_all, x_all), converged = f$convergence == 0, row.names = NULL)
+    loocv_rmse = h_loocv(H, y_all, x_all), loocv_rmse_fixed = h_loocv(H, y_all, x_all, refit = FALSE),
+    converged = f$convergence == 0, row.names = NULL)
 }
 
 fits <- rbind(row_h("reference", ref_H), row_h("tree", tree_H))
@@ -166,7 +185,7 @@ row_ssn <- function(label, ...) {
     sigma_tailup = sqrt(get("tailup", "de")), range_tailup_m = get("tailup", "range"),
     sigma_nugget = sqrt(get("nugget", "nugget")),
     intercept = unname(b[1]), air_c = unname(b[2]), loglik = as.numeric(logLik(m)), aic = AIC(m),
-    loocv_rmse = lo$RMSPE, converged = NA, row.names = NULL)
+    loocv_rmse = NA, loocv_rmse_fixed = lo$RMSPE, converged = NA, row.names = NULL)
 }
 fits <- rbind(fits,
   row_ssn("SSN2: tail-down exponential + nugget", taildown_type = "exponential"),
@@ -178,6 +197,6 @@ fits[num] <- lapply(fits[num], signif, 4)
 write.csv(fits, file.path(out, "fits.csv"), row.names = FALSE)
 
 cat("sites:", length(sites), " pairs:", nrow(pairs), "\n")
-print(table(pairs$class))
+print(table(pairs$group, pairs$class))
 cat("flow-connected pairs: reference", sum(pairs$ref_flow_connected), " tree", sum(pairs$tree_flow_connected), "\n")
-print(fits[, c("network", "model", "aic", "loocv_rmse")], row.names = FALSE)
+print(fits[, c("network", "model", "aic", "loocv_rmse", "loocv_rmse_fixed")], row.names = FALSE)

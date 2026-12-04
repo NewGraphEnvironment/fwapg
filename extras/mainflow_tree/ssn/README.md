@@ -53,15 +53,17 @@ fit outputs are not in its repository.
 ### Where the two differ
 
 The two networks agree on flow connection for 229 of the 231 pairs of sites (54 connected on each); the two that
-differ are SFL's. Total hydrologic distance (H) correlates at 0.997, with a median difference of 0.7%. The differences come from three places, all
-in `results/pairs.csv`:
+differ are SFL's. Total hydrologic distance (H) correlates at 0.997, with a median difference of 0.7%. The
+differences come from three places. `results/pairs.csv` gives each pair its row of this table (`group`) and a
+`class`: `sites` where either site is on a different segment on the two networks, `network: connection`,
+`within 1%`, or `network: distance`.
 
-| pairs | count | median difference | what |
-|---|---|---|---|
-| a Chilako site (CNE, CTL, OFL) with a site off the Chilako | 54 | 35.4 km | **network**: where the Chilako joins the Nechako |
-| SFL with any site | 21 | 11.4 km | **sites**: SFL is on the Endako in the reference, on the Stellako on the tree |
-| a site above the reservoir (CNR, LTL, RSC, WHC, WTL) with one below | 65 | 3.1 km, the tree shorter | **network**: the route through the reservoir, not traced here |
-| every other pair | 91 | 0.36 km (87% within 1%) | route measures against geometry, segment by segment |
+| pairs (`group`) | count | median difference | `class` | what |
+|---|---|---|---|---|
+| a Chilako site (CNE, CTL, OFL) with a site off the Chilako (`Chilako`) | 54 | 35.4 km | all `network: distance` | where the Chilako joins the Nechako |
+| SFL with any site (`SFL`) | 21 | 11.4 km | all `sites` | SFL is on the Endako in the reference, on the Stellako on the tree |
+| a site above the reservoir (CNR, LTL, RSC, WHC, WTL) with one below (`reservoir`) | 65 | 3.1 km, the tree shorter | 58 `within 1%`, 7 `network: distance` | the route through the reservoir, not traced here |
+| every other pair (`other`) | 91 | 0.36 km | 79 `within 1%`, 12 `network: distance` | route measures against geometry, segment by segment |
 
 **The Chilako.** On the tree the Chilako drains through a side channel (blue line 355993638, reattached) and
 reaches the Nechako at 35.4 km (the top of segment 701452631). The reference works its distances out from watershed codes and route measures,
@@ -78,22 +80,24 @@ its own area, additive at every confluence, which a tail-up model needs.
 One row per site: mean July-August water temperature, from the years with at least 50 of the 62 days, against
 cd's air temperature on the same days (`results/site_data.csv`, 61 site-years). `results/fits.csv`:
 
-| network | model | AIC | LOOCV RMSE (°C) |
-|---|---|---|---|
-| reference | the reference's covariance (exponential on H + nugget), ML | 82.6 | 0.98 |
-| tree | the same, ML | 81.1 | 0.93 |
-| tree | SSN2 tail-down exponential + nugget, REML | 73.3 | 0.89 |
-| tree | SSN2 tail-up exponential (afvArea) + nugget, REML | 90.0 | 1.88 |
-| tree | SSN2 tail-up + tail-down + nugget, REML | 76.6 | 0.90 |
+| network | model | AIC | LOOCV RMSE, refitted (°C) | LOOCV RMSE, parameters kept (°C) |
+|---|---|---|---|---|
+| reference | the reference's covariance (exponential on H + nugget), ML | 82.6 | 0.98 | 0.96 |
+| tree | the same, ML | 81.1 | 0.93 | 0.91 |
+| tree | SSN2 tail-down exponential + nugget, REML | 73.3 | | 0.89 |
+| tree | SSN2 tail-up exponential (afvArea) + nugget, REML | 90.0 | | 1.88 |
+| tree | SSN2 tail-up + tail-down + nugget, REML | 76.6 | | 0.90 |
 
 - With the reference's own covariance, the tree's distances fit slightly better than the reference's (AIC 1.5
   lower, LOOCV RMSE 0.05 °C lower). The air temperature effect is 0.45 on the reference and 0.49 on the tree.
-- On the tree, SSN2's tail-down model predicts best. Tail-up on the tree's weights, alone, predicts worst. Adding
-  it to tail-down changes little.
+- On the tree, SSN2's tail-down model predicts best, compared with the parameters kept at the full fit, as
+  SSN2's `loocv` keeps them. Tail-up on the tree's weights, alone, predicts worst. Adding it to tail-down changes
+  little.
 - **Read the covariance parameters with care.** With 22 sites the fitted ranges are thousands of km, far beyond
   the basin, so each spatial term acts close to a smooth trend in distance. The matrices above are the firmer
-  comparison. AIC compares rows fitted the same way only: ML and REML likelihoods are not on one scale. LOOCV
-  refits the ML model without each site; SSN2's `loocv` keeps the covariance parameters it estimated on all 22.
+  comparison. AIC compares rows fitted the same way only: ML and REML likelihoods are not on one scale. The
+  refitted LOOCV fits the covariance again without each site; the other keeps the parameters fitted on all 22
+  and re-estimates only the fixed effects, so it reads lower.
 
 ### Files
 

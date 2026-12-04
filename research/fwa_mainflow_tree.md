@@ -94,7 +94,9 @@ Measured 2026-12-04 on the Nechako (#62), at the 22 sites of a hand-built air2st
   adds a tail-up option the reference lacked, rather than replacing its weights.
 - **At 22 sites the covariance parameters are weakly identified** (ranges of thousands of km). The tree's
   distances fit the reference's own covariance slightly better (AIC 81.1 against 82.6, LOOCV RMSE 0.93 against
-  0.98 °C). SSN2 tail-down predicts best on the tree (0.89 °C) and tail-up alone worst (1.88 °C).
+  0.98 °C refitted per site). With the covariance kept at the full fit, as SSN2's `loocv` keeps it, SSN2
+  tail-down predicts best on the tree (0.89 °C, against 0.91 and 0.96 for the reference's covariance) and tail-up
+  alone worst (1.88 °C).
 
 ## Not settled
 
