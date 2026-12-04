@@ -1,6 +1,6 @@
 # A dendritic subset of the FWA stream network
 
-**Verified:** 2026-10-11 (the tree and SSNbler), 2026-11-20 (upstream area) · **Issues:** NewGraphEnvironment/fwapg#2 (spawned from two hand-built SSN2 stream-temperature networks), #4 (upstream area on the tree), #13 (end-to-end run, SSNbler on whole basins), #16 (SSNbler fixed on a fork, re-run), pet221/SSNbler#8 (SSNbler's false errors), pet221/SSNbler#9 (the fork's fixes as a pull request, closed 2026-10-22: the maintainer asked to discuss in #8 first, and has taken #8 on), #19 (every watershed group on the fork), #55 (the area's rules on a map, seven cases), #57 (the one unclassed difference) · **Produced by:** the SQL of `extras/mainflow_tree` and `extras/blue_line_paths`, run step by step on a full provincial fwapg (4,907,441 segments) in #2 and as the committed job scripts in #13 (identical tree); measurements in `planning/archive/2026-10-issue-2-mainflow-tree/`, `planning/archive/2026-10-issue-13-extras-end-to-end/` and `planning/archive/2026-10-issue-16-ssnbler-fork/`; the area by `extras/mainflow_tree/sql/mainflow_tree_area.sql` and `sql/qa_area.sql` (#4), measurements in `planning/archive/2026-11-issue-4-mainflow-tree-upstream-area/`; the maps in `extras/mainflow_tree/article/` (#55), measurements in `planning/archive/2026-11-issue-55-mainflow-area-article/`
+**Verified:** 2026-10-11 (the tree and SSNbler), 2026-11-20 (upstream area), 2026-12-04 (a model on the tree) · **Issues:** NewGraphEnvironment/fwapg#2 (spawned from two hand-built SSN2 stream-temperature networks), #4 (upstream area on the tree), #13 (end-to-end run, SSNbler on whole basins), #16 (SSNbler fixed on a fork, re-run), pet221/SSNbler#8 (SSNbler's false errors), pet221/SSNbler#9 (the fork's fixes as a pull request, closed 2026-10-22: the maintainer asked to discuss in #8 first, and has taken #8 on), #19 (every watershed group on the fork), #55 (the area's rules on a map, seven cases), #57 (the one unclassed difference), #62 (an SSN object for the Nechako from the tree, against a hand-built network) · **Produced by:** the SQL of `extras/mainflow_tree` and `extras/blue_line_paths`, run step by step on a full provincial fwapg (4,907,441 segments) in #2 and as the committed job scripts in #13 (identical tree); measurements in `planning/archive/2026-10-issue-2-mainflow-tree/`, `planning/archive/2026-10-issue-13-extras-end-to-end/` and `planning/archive/2026-10-issue-16-ssnbler-fork/`; the area by `extras/mainflow_tree/sql/mainflow_tree_area.sql` and `sql/qa_area.sql` (#4), measurements in `planning/archive/2026-11-issue-4-mainflow-tree-upstream-area/`; the maps in `extras/mainflow_tree/article/` (#55), measurements in `planning/archive/2026-11-issue-55-mainflow-area-article/`; the model by `extras/mainflow_tree/ssn/` (#62), its results in `extras/mainflow_tree/ssn/results/` and measurements in `planning/archive/2026-12-issue-62-nechako-ssn/`
 
 ## The FWA is not a tree, and the obvious subsets are not either
 
@@ -72,6 +72,29 @@ Local codes do not always rise along a line, and a pair can reappear further up:
 **Cost.** About 5.5 min province-wide in SQL. Every float sum is taken in a fixed order (the first build's were not, and two builds of the same inputs differed in the last bits). The sum is a loop from the deepest level of the tree to the outlets, one statement a level, with an index on depth: 4,380 levels in about 20 s. A depth this large (a segment is up to 4,380 steps from its outlet) is why the per-level statement must not scan the table.
 
 **Checking it against the lookup without reading the areas.** The lookup routes by codes and the tree by nodes, so the two can only differ where something upstream is routed differently. Each such thing (a line whose mouth is on a side channel, at an outlet, across a gap, or elsewhere than its code says; a polygon on a side channel; a length share; a polygon with a bad code) is a marker, summed for every segment it passes down the tree and for every segment its codes put below it, and the two sums are compared as sets, kind by kind. Of 4,362,376 comparable main-flow segments, 4,288,277 have equal sets and all but 293 of those equal the lookup; of the 74,099 with unequal sets, 73,808 differ. Of the 293: 154 are lookup rows that are not what the lookup's own definition gives now (the tree equals the definition), 138 are segments whose own local code is more than one level below their watershed code, and 1 was not explained until #55 mapped it: its blue line (360860536) carries one local code on two reaches with a lower code between them, the tree gives that code's two polygons (1.632 ha) to the lower reach and the lookup counts them above, and the difference is exactly those polygons; the QA classes the segment between them but not this one (#57). Two things this took to get right: a class defined for a whole stream ("local codes out of order somewhere on it") took the Fraser, Skeena, Stikine and Nechako main stems out of the comparison (per segment it is 492); and counting markers instead of comparing sets let a marker the tree has and the codes lack cancel one the other way round, which left 17 segments unexplained and, after a rule change, 323.
+
+## A model built on the tree
+
+Measured 2026-12-04 on the Nechako (#62), at the 22 sites of a hand-built air2stream stream-temperature model
+(NewGraphEnvironment/fish-passage-22b, `SSN-distances-temp.R`, rerun against the current FWA).
+
+- **An SSN object does not need the whole basin.** Each site's path down the tree to the mouth, plus every tree
+  segment flowing into a path edge (the sibling stubs), gives each edge its whole-tree share of the confluence, so
+  SSNbler's additive function values on 5,455 lines equal the whole tree's (within 4e-15, relative). The whole
+  basin is 209,531 lines, which `afv_edges` would take hours on. The build takes about 2 minutes.
+- **The hand-built network gives a different answer mainly at one confluence.** Flow connection agrees for 229
+  of 231 site pairs (the two that differ are a site the earlier coordinates put on the wrong river), and total
+  hydrologic distance correlates at 0.997 (median difference 0.7%). The large differences:
+  - the Chilako, 33-40 km. It drains through a side channel the tree reattaches, and the reference works distances
+    out from codes and measures, not from the geometry;
+  - one misplaced site, 11 km;
+  - the reservoir route, 3 km, not traced.
+- **The reference model takes no weights.** Its Stan covariance is exponential on total hydrologic distance plus
+  a nugget. The weight matrix its script computes from HydroBASINS area is never read. So the tree's additive area
+  adds a tail-up option the reference lacked, rather than replacing its weights.
+- **At 22 sites the covariance parameters are weakly identified** (ranges of thousands of km). The tree's
+  distances fit the reference's own covariance slightly better (AIC 81.1 against 82.6, LOOCV RMSE 0.93 against
+  0.98 °C). SSN2 tail-down predicts best on the tree (0.89 °C) and tail-up alone worst (1.88 °C).
 
 ## Not settled
 

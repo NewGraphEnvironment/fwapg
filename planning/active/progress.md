@@ -13,3 +13,11 @@
   subset SQL and its 9 tests, `ssn_build.sh` + `ssn_build.R`, a clean build on the Nechako
 - Commits: 7a3f2f6 (SQL), this commit (build)
 - Next: Phase 3, the reference network
+
+## Phases 3 and 4, 2026-12-04
+
+- Completed: plan review folded in (review-62.md; Phase 3 corrected, no reference SSN object); the reference
+  network rerun (`ssn/reference/`); site data, the comparison and the write-up (`ssn/README.md`), the verdict in
+  `research/fwa_mainflow_tree.md`
+- Commits: 2036e1c (reference), this commit (comparison)
+- Next: Phase 5, `/code-check branch`

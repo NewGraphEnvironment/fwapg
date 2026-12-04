@@ -87,7 +87,9 @@ wm(downstream_hydrologic_distance, "downstream_hydrologic_distance.csv")
 wm(total_hydrologic_distance, "total_hydrologic_distance.csv")
 wm(euclidean_distance, "euclidean_distance.csv")
 wm(flow_connected * 1, "flow_connected.csv")
-write.csv(st_drop_geometry(points), file.path(out, "points.csv"), row.names = FALSE)
+# the indexed point on the stream, in BC Albers, beside its attributes
+xy <- st_coordinates(st_transform(st_zm(points), 3005))
+write.csv(data.frame(st_drop_geometry(points), x_3005 = xy[, 1], y_3005 = xy[, 2]), file.path(out, "points.csv"), row.names = FALSE)
 # segments without geometry (the script rebuilds them), one row per merged segment
 seg <- st_drop_geometry(segments)
 seg$length_m <- as.numeric(st_length(segments))

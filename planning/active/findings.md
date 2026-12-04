@@ -93,9 +93,29 @@ The plan review (`review-62.md`) showed the reference model uses no weight matri
 HydroBASINS (0 rows here). The plan was corrected: area and W not rerun, no reference SSN object; the
 like-for-like fit is the Stan model's covariance on each network's H.
 
+## Comparison (Phase 4), 2026-12-04
+
+- Site data: 22 sites, 61 site-years with 50+ of 62 July-August days (51 to 62). Four sites above the reservoir
+  (LTL, RSC, WHC, WTL) read about 9 °C against 17-19 °C elsewhere.
+- `cd_extract_daily()` returns the identifier as column `id`, not the input's name.
+- Pairs (231): flow connection agrees on 229 (54 connected on each; the two that differ are SFL's). H correlates
+  0.997, median relative difference 0.0074. By cause: Chilako sites with others, 54 pairs, median 35.4 km; SFL,
+  21 pairs, 11.4 km; reservoir sites with sites below, 65 pairs, 3.1 km (tree shorter); the other 91, 0.36 km
+  (87% within 1%). Flow-connected pairs that share a route agree to about 2e-6 relative.
+- The Chilako: on the tree it drains through side channel blue line 355993638 (reattached) and joins the Nechako
+  at the top of 701452631 (35.4 km). Reference H for CNE-NMI is 4.3 km, while CNE is 25.2 km up the Chilako; the
+  tree gives 39.5 km. Unconnected Chilako pairs read 33.4-39.6 km longer in the reference.
+- A first hypothesis, that the reference counts each site's own merged segment twice in unconnected pairs, was
+  tested against its segment table and rejected (residuals of hundreds of km: the merged segments are long).
+- Fits (`results/fits.csv`): the reference's covariance by ML, AIC 82.58 / LOOCV 0.985 on its H, 81.13 / 0.932 on
+  the tree's; SSN2 REML on the tree: tail-down 73.25 / 0.895, tail-up 89.97 / 1.880, both 76.57 / 0.899. Ranges
+  of 1,900 to 69,000 km: weakly identified, as the review expected.
+
 ## Errors Encountered
 
 | Error | Resolution |
 |-------|------------|
+| `ssn_compare.R`: `'coef' is not an exported object from 'namespace:SSN2'` | `stats::coef()`, the S3 generic |
+| `ssn_data.R`: column `station_number` missing from cd's result | cd names the identifier `id` |
 | reference rerun: `arguments have different crs` in `rbind` | a site with no stream within 250 m returned an sf with no CRS; the stand-in sets EPSG:4326 on an empty result, as the API did |
 | reference rerun: `Column geometry is not found` | the API names the geometry column `geometry`; the stand-in renames `geom` |

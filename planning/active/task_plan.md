@@ -112,10 +112,10 @@ rerun, no reference SSN object is built, and the like-for-like fit is that covar
 
 ## Phase 4: Compare
 
-- [ ] `ssn/ssn_data.R`: daily water temperature (`wet_temp_daily`) and air temperature (`cd_extract_daily`) at
+- [x] `ssn/ssn_data.R`: daily water temperature (`wet_temp_daily`) and air temperature (`cd_extract_daily`) at
       the 22 sites both networks hold, reduced to the per-site response and covariate, to
       `ssn/results/site_data.csv`
-- [ ] `ssn/ssn_compare.R`, writing CSVs under `ssn/results/`:
+- [x] `ssn/ssn_compare.R`, writing CSVs under `ssn/results/`:
   - sites placed: the tree's segment against the reference's index point (SFL and ESR share one in the
     reference);
   - each matrix pair (H, D, flow connection), tree against reference, every difference classed as network
@@ -124,7 +124,7 @@ rerun, no reference SSN object is built, and the like-for-like fit is that covar
     the tree's: parameters, fixed effects, LOOCV RMSE with a refit per fold;
   - SSN2 on the tree's SSN object, the tree's additions: tail-down + nugget, tail-up (afvArea) + nugget and
     both, compared by AIC and `SSN2::loocv`
-- [ ] Write-up: `ssn/README.md`, saying where the two differ and why (network, weights or sites), with the
+- [x] Write-up: `ssn/README.md`, saying where the two differ and why (network, weights or sites), with the
       verdict in `research/fwa_mainflow_tree.md` and a pointer from `extras/mainflow_tree/README.md`
 
 ## Phase 5: Close
