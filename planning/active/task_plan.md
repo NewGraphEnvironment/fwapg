@@ -88,13 +88,13 @@ What the exploration found, and what it changed:
 
 ## Phase 2: Build the SSN object (one command)
 
-- [ ] `ssn/ssn_build.sh` (`DATABASE_URL`, `ssnbler_check.sh`'s lock and memory cap): exports sites and subset
+- [x] `ssn/ssn_build.sh` (`DATABASE_URL`, `ssnbler_check.sh`'s lock and memory cap): exports sites and subset
       to `data/ssn/`, runs `ssn_build.R`, and appends a line per run to `data/ssn/runs.log`
-- [ ] `ssn/ssn_build.R`: reverse lines; `lines_to_lsn` (`snap_tolerance = 0.001`, as `ssnbler_check.R`);
+- [x] `ssn/ssn_build.R`: reverse lines; `lines_to_lsn` (`snap_tolerance = 0.001`, as `ssnbler_check.R`);
       `sites_to_lsn`; `updist_edges`/`updist_sites`; `afv_edges`/`afv_sites` from `upstream_area_ha`;
       `ssn_assemble`; `SSN2::ssn_create_distmat`. Fails on any node error, more than one outlet, a site not
       snapped, or an additive function value off the whole-tree value by more than 1e-9
-- [ ] Run it on the Nechako, and record lines, minutes, peak memory and checks in `findings.md`
+- [x] Run it on the Nechako, and record lines, minutes, peak memory and checks in `findings.md`
 
 ## Phase 3: Reference network
 

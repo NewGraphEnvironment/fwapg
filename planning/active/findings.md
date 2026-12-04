@@ -59,6 +59,22 @@ Guard check: with one stub deleted after the build, three tests go false (no tre
 flows into a path edge; no segment the area build routes into a path edge by node is outside the subset; the
 shares at every node sum to 1), the other six stay true.
 
+## Build (Phase 2)
+
+`ssn/ssn_build.sh` on the Nechako, 2026-12-04T00:03Z: exit 0, 1-2 min, 5,455 lines, 0 node errors, 1 outlet,
+5,454 relationships, 22 sites each snapped onto its own segment, afvArea 5.84e-08 to 1 and at most 1.1e-15 from
+the whole tree's value, `ssn_check` TRUE, one network. Peak resident memory 2.9 GB (`/usr/bin/time -l`).
+
+Two changes from the plan, both mechanism:
+
+- No memory watchdog. The script takes `ssnbler_check.sh`'s lock (one SSNbler run at a time) and refuses a
+  subset above 20,000 lines rather than sampling memory: 5,455 lines peak at 2.9 GB.
+- `ssn_assemble(check = TRUE)` skips its check unless `verbose = TRUE` (a warning says so), so the build
+  calls `SSNbler::ssn_check()` itself and fails on anything but TRUE.
+
+Guard check: the same build fed the edges less one stub fails with "1766 edges differ from the whole tree's
+additive function value" (largest difference 0.0074), exit 1.
+
 ## Errors Encountered
 
 | Error | Resolution |
