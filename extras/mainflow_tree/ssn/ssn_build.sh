@@ -17,7 +17,8 @@ set -euo pipefail
 # holds the lock. Every other run appends one line to data/runs.log, from the EXIT
 # handler, with the stage it reached, and exits 0 when the SSN object is built and
 # every check passed, 1 when anything failed (a check, the server version, psql,
-# ogr2ogr, R), 129, 130 or 143 on HUP, INT or TERM. A signal to the script alone
+# ogr2ogr, R), 129, 130 or 143 on HUP, INT or TERM, and 141 when the reader of
+# its stdout has gone (a closed tee, head). A signal to the script alone
 # waits for the step running (R included) to end, so the lock is held until then;
 # a kill -9 leaves no line and a lock the next run takes over, as
 # ../ssnbler_check.sh's does.
@@ -60,6 +61,9 @@ on_exit() {
   local summary r
   # a reader of stdout that has gone (a closed tee, head) must not stop the handler
   trap '' PIPE
+  # bash 3.2 keeps the text of a stdout write that failed and puts it at the head
+  # of the next $( ), here r and summary; a write to /dev/null empties it first
+  echo > /dev/null 2>&1 || true
   rm -rf "$lock"
   # R's own status, which the subshell around it writes when R returns, whatever
   # happened to this script meanwhile; none when R never returned
@@ -73,6 +77,7 @@ trap 'on_exit' EXIT
 trap 'final=129; exit' HUP
 trap 'final=130; exit' INT
 trap 'final=143; exit' TERM
+trap 'final=141; exit' PIPE
 
 # a NULL result (a test over no rows) prints "name|" and fails too
 qa() {
@@ -85,8 +90,9 @@ qa() {
   fi
 }
 
-# a build.log from an earlier run must not be read as this one's
-rm -f "$dir/build.log"
+# an earlier run's outputs must not be read as this one's: build.log by the log
+# line, sites.csv and nechako.ssn by ssn_data.R and ssn_compare.R
+rm -rf "$dir/build.log" "$dir/sites.csv" "$dir/edges.gpkg" "$dir/sites.gpkg" "$dir/lsn" "$dir/$name.ssn"
 
 # HEADER MATCH below needs PostgreSQL 15; checked before anything is written
 stage=server
@@ -128,7 +134,7 @@ ogr2ogr -f GPKG "$dir/sites.gpkg" PG:"$DATABASE_URL" -nln sites -sql \
 stage=ssnbler
 # R's status is written into build.log by the subshell when R returns, so the log
 # line reports it even when this script was signalled while R ran
-( r=0; Rscript ssn_build.R "$dir/edges.gpkg" "$dir/sites.gpkg" "$dir/lsn" "$dir/$name.ssn" || r=$?; echo "r_exit: $r" ) > "$dir/build.log" 2>&1
+( r=0; Rscript ssn_build.R "$dir/edges.gpkg" "$dir/sites.gpkg" "$dir/lsn" "$dir/$name.ssn" || r=$?; printf '\nr_exit: %s\n' "$r" ) > "$dir/build.log" 2>&1
 cat "$dir/build.log"
 stage=done
 grep -qx 'r_exit: 0' "$dir/build.log" && grep -q '^result: ok' "$dir/build.log" && final=0
