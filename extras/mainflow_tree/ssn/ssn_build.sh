@@ -17,7 +17,10 @@ set -euo pipefail
 # holds the lock. Every other run appends one line to data/runs.log, from the EXIT
 # handler, with the stage it reached, and exits 0 when the SSN object is built and
 # every check passed, 1 when anything failed (a check, the server version, psql,
-# ogr2ogr, R), 130 or 143 on INT or TERM.
+# ogr2ogr, R), 129, 130 or 143 on HUP, INT or TERM. A signal to the script alone
+# waits for the step running (R included) to end, so the lock is held until then;
+# a kill -9 leaves no line and a lock the next run takes over, as
+# ../ssnbler_check.sh's does.
 
 name=nechako
 wscode=100.567134
@@ -62,6 +65,7 @@ on_exit() {
   exit "$final"
 }
 trap 'on_exit' EXIT
+trap 'final=129; exit' HUP
 trap 'final=130; exit' INT
 trap 'final=143; exit' TERM
 
@@ -117,8 +121,12 @@ ogr2ogr -f GPKG "$dir/sites.gpkg" PG:"$DATABASE_URL" -nln sites -sql \
    ORDER BY s.prior_code"
 
 stage=ssnbler
-r_rc=0
-Rscript ssn_build.R "$dir/edges.gpkg" "$dir/sites.gpkg" "$dir/lsn" "$dir/$name.ssn" > "$dir/build.log" 2>&1 || r_rc=$?
+# r_rc is set only when R returns: a run stopped while R runs logs r_exit=none
+if Rscript ssn_build.R "$dir/edges.gpkg" "$dir/sites.gpkg" "$dir/lsn" "$dir/$name.ssn" > "$dir/build.log" 2>&1; then
+  r_rc=0
+else
+  r_rc=$?
+fi
 cat "$dir/build.log"
 stage=done
 [ "$r_rc" -eq 0 ] && grep -q '^result: ok' "$dir/build.log" && final=0
