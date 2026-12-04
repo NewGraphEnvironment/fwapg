@@ -35,7 +35,8 @@ dir=data
 mkdir -p "$dir"
 
 # one SSNbler run at a time, shared with ../ssnbler_check.sh: several large
-# networks in memory at once crashed a machine (fwapg#2)
+# networks in memory at once crashed a machine (fwapg#2). The lock is per
+# checkout (it lives under data/), as ../ssnbler_check.sh's is.
 lock=../data/ssnbler/.lock
 mkdir -p ../data/ssnbler
 if ! mkdir "$lock" 2> /dev/null; then
@@ -52,16 +53,20 @@ echo $$ > "$lock/pid"
 # exits with $final and nothing else: 1 unless the run reached its end clean.
 final=1
 stage=start
-r_rc=
 start=$(date +%s)
 # a line R never printed (it failed first, or never ran) is left out
 logline() { [ -f "$dir/build.log" ] && grep -o "^$1: .*" "$dir/build.log" | head -1 || true; }
 on_exit() {
-  local summary
-  summary="$(date -u '+%FT%TZ') $name wscode=$wscode exit=$final stage=$stage r_exit=${r_rc:-none} minutes=$((($(date +%s) - start + 59) / 60)) $(logline lines) $(logline afv) $(logline ssnbler)"
-  echo "$summary" >> "$dir/runs.log" || echo "could not append to $dir/runs.log" >&2
-  echo "$summary" || true
+  local summary r
+  # a reader of stdout that has gone (a closed tee, head) must not stop the handler
+  trap '' PIPE
   rm -rf "$lock"
+  # R's own status, which the subshell around it writes when R returns, whatever
+  # happened to this script meanwhile; none when R never returned
+  r=$(logline r_exit); r=${r#r_exit: }
+  summary="$(date -u '+%FT%TZ') $name wscode=$wscode exit=$final stage=$stage r_exit=${r:-none} minutes=$((($(date +%s) - start + 59) / 60)) $(logline lines) $(logline afv) $(logline ssnbler)"
+  echo "$summary" >> "$dir/runs.log" || echo "could not append to $dir/runs.log" >&2
+  echo "$summary" 2> /dev/null || true
   exit "$final"
 }
 trap 'on_exit' EXIT
@@ -121,13 +126,10 @@ ogr2ogr -f GPKG "$dir/sites.gpkg" PG:"$DATABASE_URL" -nln sites -sql \
    ORDER BY s.prior_code"
 
 stage=ssnbler
-# r_rc is set only when R returns: a run stopped while R runs logs r_exit=none
-if Rscript ssn_build.R "$dir/edges.gpkg" "$dir/sites.gpkg" "$dir/lsn" "$dir/$name.ssn" > "$dir/build.log" 2>&1; then
-  r_rc=0
-else
-  r_rc=$?
-fi
+# R's status is written into build.log by the subshell when R returns, so the log
+# line reports it even when this script was signalled while R ran
+( r=0; Rscript ssn_build.R "$dir/edges.gpkg" "$dir/sites.gpkg" "$dir/lsn" "$dir/$name.ssn" || r=$?; echo "r_exit: $r" ) > "$dir/build.log" 2>&1
 cat "$dir/build.log"
 stage=done
-[ "$r_rc" -eq 0 ] && grep -q '^result: ok' "$dir/build.log" && final=0
+grep -qx 'r_exit: 0' "$dir/build.log" && grep -q '^result: ok' "$dir/build.log" && final=0
 exit

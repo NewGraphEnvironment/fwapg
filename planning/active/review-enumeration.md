@@ -24,9 +24,12 @@ version requirement was checked nowhere.
 | 11 | none | 0 | yes | done |
 | 12 | TERM mid-run | 143 | yes | subset |
 | 13 | HUP to the process group mid-run (round 4) | 129 | yes, `exit=129` | subset |
-| 14 | INT to the process group while R runs (round 4) | 130 | yes, `r_exit=none` | ssnbler |
+| 14 | INT to the process group while R runs (round 4) | 130 | yes, `r_exit=none` (R stopped) | ssnbler |
+| 15 | TERM to the script alone while R runs (round 5) | 143 | yes, `r_exit=0`: R ran to the end and its own status is read from build.log | ssnbler |
+| 16 | stdout's reader gone (piped to `head -1`, round 5) | 1 | yes, `exit=1`; the lock released first, PIPE ignored in the handler | sites |
 
-Rows 13 and 14 were tested at 9affce3 plus round 4's fix (a HUP trap; `r_rc` set only when R returns); in both R
+Rows 15 and 16 were tested at 2f9d011 plus round 5's fix (R's status written into build.log by the subshell
+around it; `trap '' PIPE` and the lock removed first in the handler), on a stub R step. Rows 13 and 14 were tested at 9affce3 plus round 4's fix (a HUP trap; `r_rc` set only when R returns); in both R
 was stopped and the lock released. Two exits are outside what the script can handle, as in
 `../ssnbler_check.sh`, and the header says so for the first: `kill -9` of the shell (no line, a lock the next
 run takes over), and a filesystem fault before the trap is armed (`cd`, `mkdir`, the pid file).
@@ -43,3 +46,10 @@ asserted at a pinned sha), the `ogr2ogr` exports and the `\copy` (by column name
 
 `reference_rebuild.R`'s `DATABASE_URL` parse against libpq's: now percent-decodes user and password, tested with
 an encoded password; query parameters are not read, and the comment above the connection says so.
+
+## Accepted, not fixed here
+
+The lock's two limits round 5 measured are in the lock block `ssn_build.sh` shares with `../ssnbler_check.sh`,
+which predates this branch: an empty pid file (a run between its `mkdir` and its pid write) reads as a dead
+holder, and the lock is per checkout, so runs in two worktrees do not exclude each other. The header now says the
+lock is per checkout; both limits are filed as their own issue, to fix in both scripts at once.
