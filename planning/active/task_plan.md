@@ -129,7 +129,7 @@ rerun, no reference SSN object is built, and the like-for-like fit is that covar
 
 ## Phase 5: Close
 
-- [ ] `/code-check branch`
+- [x] `/code-check branch`
 - [ ] `/planning-archive`, then `/gh-pr-push` with `--base newgraph`
 
 ## Owed at the end (reported, done after merge)
@@ -139,9 +139,9 @@ rerun, no reference SSN object is built, and the like-for-like fit is that covar
 
 ## Validation
 
-- [ ] Tests pass: `ssn_subset_qa.sql` checks clean, and `ssn_build.sh` exits 0 on the Nechako
-- [ ] `/code-check` clean (once over the branch with `/code-check branch`)
-- [ ] PWF checkboxes match landed work
+- [x] Tests pass: `ssn_subset_qa.sql` checks clean, and `ssn_build.sh` exits 0 on the Nechako
+- [x] `/code-check` clean (once over the branch with `/code-check branch`)
+- [x] PWF checkboxes match landed work
 - [ ] `/planning-archive` on completion
 
 How each change is proved:

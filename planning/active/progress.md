@@ -36,3 +36,22 @@
   (`ENDED=enumeration`, `INSIDE=yes`, the set: the 16 exit paths of ssn_build.sh), then `/planning-archive`
   (archive dir name `2026-12-issue-62-nechako-ssn`, which research/fwa_mainflow_tree.md already cites), then
   `/gh-pr-push --base newgraph`. Six agents so far on this task (plan review + five rounds).
+
+## Phase 5 code-check ended, 2026-12-04
+
+- Rounds 6-13, review-round6.md to review-round13.md. Fixes: 80a022d (bash 3.2's failed-write buffer in the
+  handler; an earlier run's outputs), df3e4ed (this run's own .ssn on failure; exit 141 claim), 360cafa (signals
+  ignored in the handler; header cut to what was measured), 53c9058 (traps armed on the line after the lock;
+  QUIT), d67184e (set +e in the handler), c24a050 (the ignore as the handler's first command), ea54b99 (two
+  comments cut to the measured property).
+- Rounds 3-12 each found a defect inside the previous round's fix; round 10 was the first with none inside a
+  fix in code, and rounds 12 and 13 found the code correct. Ended on the enumeration: the exit-path tables and
+  the claim-by-evidence table over all 28 comment passages of ssn_build.sh, which round 13 found to hold.
+  Verdict: review-verdict.md (enumeration, 13 rounds, reviewed ea54b99).
+- fwapg#63 extended with round 8's and 9's findings in the shared code of ../ssnbler_check.sh (takeover race,
+  signals in its handler, QUIT).
+- Real build on the Nechako at ea54b99, 2026-12-04T18:14Z: exit 0, 67 s, 5,455 lines, 0 node errors, 1 outlet,
+  22 sites, afvArea within 3.9e-15 of the whole tree's, result ok.
+- Agents on this task: 14 (plan review + 13 rounds).
+- Next: /planning-archive (archive dir 2026-12-issue-62-nechako-ssn), /gh-pr-push --base newgraph.
+
