@@ -254,6 +254,16 @@ The maps need gq 0.25.0 or later, for its `esri_satellite` basemap (NewGraphEnvi
 says how to install it if it is missing.
 
 
+## SSN model: the Nechako
+
+`ssn/` builds a spatial stream network (SSN2) object for the Nechako from the tree and its upstream area with one
+command, at the sites of a hand-built stream-temperature model, and compares it with that model's network
+(NewGraphEnvironment/fwapg#62). The network is each site's path down the tree plus the segments flowing into it,
+so the additive function values are the whole tree's on 5,455 lines. See `ssn/README.md`.
+
+    ./ssn/ssn_build.sh
+
+
 ## SSNbler check
 
 SSNbler 1.1.2 on CRAN reports false node errors on FWA data (below). Install the fix from the
