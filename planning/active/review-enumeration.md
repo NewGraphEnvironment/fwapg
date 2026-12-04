@@ -75,8 +75,9 @@ printed `check: unbound variable`.
 Round 7 measured two problems in round 6's fix.
 
 - **141 is not "stdout's reader gone".** A child process that meets the closed reader first gives 1. A closed
-  stderr while a check fails gives 141. The header now says that 1 or 141 means a reader went away, and that
-  the stage on the log line, not 1 alone, says whether a check failed.
+  stderr while a check fails gives 141. The header now says that 1 or 141 means a reader went away. Round 7's
+  fix also claimed that the log line's stage tells a failed check from a lost reader. Round 8 measured that
+  as false, and the claim was cut (below).
 - **This run's own `nechako.ssn`.** `ssn_assemble()` writes it before `ssn_check()` and the distance matrices
   run, so a run that stopped after that point left it in place. The handler now removes it on every run that
   does not exit 0, while the lock is still held.
@@ -94,6 +95,62 @@ The bug was put back to check the test: the 80a022d script, with R writing the `
 the `.ssn` in place. My first probe of this was wrong in the other direction, because its stub wrote argument
 4 (`lsn/`) where the `.ssn` path is argument 5. It read "absent" on a clean run, and it was fixed before the
 table above was measured.
+
+### Round 8 (2026-12-04), at df3e4ed and then with round 8's fix
+
+- **The header's "the line's stage does" was false.** A lost reader, a failed site check and a failed
+  `ssn_sites.R` give the same line, `exit=1 stage=sites r_exit=none`. This was the second time the sentence
+  had been found short of the facts, so it was cut, not reworded. The header now says only "Neither the
+  status nor the line says why a run stopped."
+- **A signal inside the handler ended it early.** The HUP, INT and TERM traps stayed armed in `on_exit`.
+  Their `exit`, run inside the EXIT trap, ends bash at once: no line, the lock held, and the status the
+  handler came in with, which is 0 after a bare `exit`. The handler now starts with
+  `trap '' PIPE HUP INT TERM`.
+
+Re-run in a worktree under `/bin/bash`. The stub `rm` sleeps only on the handler's `rm -rf data/nechako.ssn`
+and touches a marker as it starts. TERM is sent when the marker appears.
+
+| fault | script | rc | line | lock | `nechako.ssn` |
+|---|---|---|---|---|---|
+| failed site check, TERM in the handler | df3e4ed | 0 | none | held | absent |
+| failed site check, TERM in the handler | fixed | 1 | `exit=1 stage=sites` | released | absent |
+| R writes the `.ssn` then exits 1, TERM in the handler | df3e4ed | 1 | none | held | absent |
+| R writes the `.ssn` then exits 1, TERM in the handler | fixed | 1 | `exit=1 stage=done r_exit=1` | released | absent |
+| none | fixed | 0 | `exit=0 stage=done` | released | present |
+
+The first two probes of this were wrong and were thrown away. A `psql` stub edit had not applied, and a slow
+`rm` that slept on every call let the TERM land in the body. Then a stub that round 8 had rewritten read
+`STUB_R`, not `RFAIL`. Each one showed itself as a case that did not fail where it should have.
+
+### Every claim in ssn_build.sh's comments, at round 8's fix
+
+| line | claim | evidence |
+|---|---|---|
+| 10-14 | needs and writes | the run order; table rows 11 and 4 + stale |
+| 16-17 | exit 2 with no line: no `DATABASE_URL`, lock held | rows 1, 2 |
+| 17-18 | every other run appends one line, from the handler, with its stage | rows 3-16; rounds 6-8's tables, including a signal in the handler |
+| 18-20 | 0 when built and checked; 1 on a check, the server version, psql, ogr2ogr, R | rows 4-11; R exits 1 (round 7) |
+| 20 | 129, 130, 143 on HUP, INT, TERM | rows 12-15, and round 6's new rows |
+| 20-21 | 1 or 141 when a reader has gone | round 7 (a child meets it first: 1; the shell does: 141) |
+| 21-22 | neither the status nor the line says why | round 8 (three causes, one line) |
+| 22-23 | every run that logs a line and does not exit 0 removes `nechako.ssn` | rounds 7-8's tables: R exits 1, TERM in R, reader gone, TERM in the handler |
+| 23-24 | a signal to the script alone waits for the running step | rows 15 and 13 (HUP alone); bash waits for its foreground child |
+| 25-26 | kill -9: no line, a lock taken over, perhaps this run's `.ssn` | outside the handler; the `.ssn` is written by R before its checks (`ssn_build.R`) |
+| 30-31 | memory and subset size | `findings.md`, Build; README |
+| 40-42 | the lock is shared and per checkout | the lock path; fwapg#63 |
+| 55-57 | every exit goes through the handler, which exits `$final` | `final=1` at 58, the EXIT trap armed at 86 with only definitions between; the handler ignores signals, so its `exit "$final"` is reached (round 8) |
+| 61 | a line R never printed is left out | `logline`'s `grep -o` prints nothing; rows 3-9 have empty fields |
+| 65-67 | a closed stdout or a signal must not stop the handler | rows 16 and round 8 |
+| 69-70 | bash 3.2 keeps a failed write's text and puts it in the next `$( )` | round 6 (minimal repro on 3.2.57, not on 5.3.9) |
+| 72-74 | the object is removed while the lock is held | `rm` of the `.ssn` comes before `rm` of the lock in `on_exit` |
+| 77-79 | R's status from the subshell; 137 when R is killed; none when the subshell died | rows 14-15; round 6 (SIGKILL: 137; group TERM: none) |
+| 92 | a NULL result fails | `qa`'s `grep -qv '\|t$'` on `name\|` |
+| 103-104 | earlier outputs removed, and who reads them | round 6's "4 + stale" row; README lines 7-9 |
+| 107 | the version is checked before the database is written | the check comes before the first `$PSQL` that writes (the DROP TABLE) |
+| 116 | HEADER MATCH refuses a reordered CSV | round 2's test |
+| 120 | the subset and its tests run in one session | one `$PSQL` with two `-f` |
+| 133-134 | each site sits on its own segment | `findings.md`, Build: 22 sites each snapped onto its own segment |
+| 145-146 | R's status reaches the log line when the script was signalled | row 15 |
 
 The same exposure in `../ssnbler_check.sh` cannot be reached. Its handler does call `$(workers)`, but its only
 builtin write to stdout is its last line (`echo "$summary" || true`), after R has returned. By then `pid` is

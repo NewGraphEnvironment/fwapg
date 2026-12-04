@@ -18,11 +18,12 @@ set -euo pipefail
 # handler, with the stage it reached, and exits 0 when the SSN object is built and
 # every check passed, 1 when anything failed (a check, the server version, psql,
 # ogr2ogr, R), 129, 130 or 143 on HUP, INT or TERM, and 1 or 141 when a reader of
-# its output has gone (a closed tee, head), so 1 alone does not say a check failed:
-# the line's stage does. A run that does not exit 0 leaves no nechako.ssn. A signal to the script alone
+# its output has gone (a closed tee, head). Neither the status nor the line says
+# why a run stopped. Every run that logs a line and does not exit 0 removes
+# nechako.ssn. A signal to the script alone
 # waits for the step running (R included) to end, so the lock is held until then;
-# a kill -9 leaves no line and a lock the next run takes over, as
-# ../ssnbler_check.sh's does.
+# a kill -9 leaves no line, a lock the next run takes over and perhaps this run's
+# nechako.ssn, as ../ssnbler_check.sh's leaves no line and a lock.
 
 name=nechako
 wscode=100.567134
@@ -52,7 +53,8 @@ fi
 echo $$ > "$lock/pid"
 
 # From here every exit, set -e's included, goes through the EXIT handler, which
-# exits with $final and nothing else: 1 unless the run reached its end clean.
+# exits with $final and nothing else: 1 unless the run reached its end clean
+# (0) or a signal trap below set it.
 final=1
 stage=start
 start=$(date +%s)
@@ -60,8 +62,10 @@ start=$(date +%s)
 logline() { [ -f "$dir/build.log" ] && grep -o "^$1: .*" "$dir/build.log" | head -1 || true; }
 on_exit() {
   local summary r
-  # a reader of stdout that has gone (a closed tee, head) must not stop the handler
-  trap '' PIPE
+  # a reader of stdout that has gone (a closed tee, head) must not stop the
+  # handler, and nor may a signal: its trap's exit, run in here, would end the
+  # handler with no line, the lock held, and the status the handler came in with
+  trap '' PIPE HUP INT TERM
   # bash 3.2 keeps the text of a stdout write that failed and puts it at the head
   # of the next $( ), here r and summary; a write to /dev/null empties it first
   echo > /dev/null 2>&1 || true
@@ -71,7 +75,8 @@ on_exit() {
   [ "$final" -eq 0 ] || rm -rf "$dir/$name.ssn" || true
   rm -rf "$lock"
   # R's own status, which the subshell around it writes when R returns, whatever
-  # happened to this script meanwhile; none when R never returned
+  # happened to this script meanwhile (137 when R was killed); none when the
+  # subshell did not live to write it
   r=$(logline r_exit); r=${r#r_exit: }
   summary="$(date -u '+%FT%TZ') $name wscode=$wscode exit=$final stage=$stage r_exit=${r:-none} minutes=$((($(date +%s) - start + 59) / 60)) $(logline lines) $(logline afv) $(logline ssnbler)"
   echo "$summary" >> "$dir/runs.log" || echo "could not append to $dir/runs.log" >&2
@@ -99,7 +104,7 @@ qa() {
 # line, sites.csv and nechako.ssn by ssn_data.R and ssn_compare.R
 rm -rf "$dir/build.log" "$dir/sites.csv" "$dir/edges.gpkg" "$dir/sites.gpkg" "$dir/lsn" "$dir/$name.ssn"
 
-# HEADER MATCH below needs PostgreSQL 15; checked before anything is written
+# HEADER MATCH below needs PostgreSQL 15; checked before the database is written
 stage=server
 v=$($PSQL -tXAc "SHOW server_version_num")
 [ "$v" -ge 150000 ] || { echo "PostgreSQL 15 or later is needed (server_version_num $v)" >&2; exit; }
