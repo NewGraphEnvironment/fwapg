@@ -23,8 +23,9 @@ set -euo pipefail
 # removes nechako.ssn. A signal to the script alone waits for the step running
 # (R included) to end, so the lock is held until then. Not covered by any of this:
 # a kill -9 (no line, a lock the next run takes over, perhaps this run's
-# nechako.ssn), any other signal, a fault before the traps are armed, and a
-# runs.log that cannot be written (the handler says so on stderr).
+# nechako.ssn), any other signal, a fault before the traps are armed, a second
+# signal before the handler's first command, a runs.log that cannot be written
+# (the handler says so on stderr), and a nechako.ssn that cannot be removed.
 
 name=nechako
 wscode=100.567134
@@ -48,14 +49,14 @@ start=$(date +%s)
 # a line R never printed (it failed first, or never ran) is left out
 logline() { [ -f "$dir/build.log" ] && grep -o "^$1: .*" "$dir/build.log" | head -1 || true; }
 on_exit() {
+  # first, a signal must not stop the handler, nor a reader of stdout that has
+  # gone (a closed tee, head): a trap's exit, run in here, would end it with no
+  # line, the lock held, and the status the handler came in with
+  trap '' PIPE HUP INT QUIT TERM
   local summary r
   # a command that fails in here (rm of the lock, the stderr fallback) must not
   # end the handler before its line and exit "$final", as set -e would
   set +e
-  # a reader of stdout that has gone (a closed tee, head) must not stop the
-  # handler, and nor may a signal: its trap's exit, run in here, would end the
-  # handler with no line, the lock held, and the status the handler came in with
-  trap '' PIPE HUP INT QUIT TERM
   # bash 3.2 keeps the text of a stdout write that failed and puts it at the head
   # of the next $( ), here r and summary; a write to /dev/null empties it first
   echo > /dev/null 2>&1 || true
