@@ -431,11 +431,14 @@ SSNbler and the SQL check each other. It needs R with sf, GDAL with the GeoPacka
 Linux) and the pinned fork, and refuses to start on any other SSNbler build. It refuses a GeoPackage whose md5
 or line count is not the manifest's, skips a name whose estimated memory is over the cap (listing it in
 `data/ssnbler/sweep_skipped.log` for a larger machine, or for `SSNBLER_PARALLEL=1`), and skips a name whose last
-line on the fork in `runs.log` is exit 0, 1 or 6, so a list can be run again after an interruption and
-reruns only the rest. The area step runs on every group, and on a basin only where `afv_edges` should take
+matching line in `runs.log` is exit 0, 1 or 6, so a list can be run again after an interruption and reruns only
+the rest. A line matches when it is on the fork and carries the manifest's GeoPackage md5 (`gpkg_md5=`),
+expected outlets and area flag (`area_step=`), so a line from another export or from a hand run never counts.
+`runs.log` times are UTC, so lines from machines in different zones sort together. `SWEEP_GROUPS` and
+`SWEEP_BASINS` narrow an export to the subsets they name, whose rows then replace theirs in the manifest. The area step runs on every group, and on a basin only where `afv_edges` should take
 two hours or less (500, 700 and 800).
 
-`report` takes each name's last line on the fork across the machines' logs and writes `ssnbler_sweep.csv` (one
+`report` takes each name's last matching line across the machines' logs and writes `ssnbler_sweep.csv` (one
 row per group and basin: SSNbler's and the SQL's outlets, node errors, relationships, the path, peak memory,
 minutes, the area result, the build and whether a Mac or a cloud machine ran it). An exit of 5 with an
 `r_exit` of 137 is R killed with SIGKILL from outside, on Linux most likely the kernel's out-of-memory killer.

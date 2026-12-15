@@ -17,13 +17,15 @@ set -euo pipefail
 #       On any machine with R, sf, GDAL and the pinned SSNbler fork, no database:
 #       runs each name in <list> (one a line, # for comments) through
 #       ssnbler_check.sh with SSNBLER_EXPORT=0 and the expected outlets, one at a
-#       time. A name whose last runs.log line on the fork is exit 0, 1 or 6 is
-#       done and skipped; any other result is run again. A name estimated over
+#       time. A name whose last matching runs.log line is exit 0, 1 or 6 is done
+#       and skipped; any other result is run again. A line matches when it is on
+#       the fork and its GeoPackage md5, expected outlets and area flag are the
+#       manifest's, so a line from another export or a hand run never counts. A name estimated over
 #       <cap_gb> is skipped and listed in data/ssnbler/sweep_skipped.log. Passes
 #       SSNBLER_PARALLEL and SSNBLER_CORES through.
 #
 #   ./ssnbler_sweep.sh report <kind>:<runs.log> [<kind>:<runs.log> ...]
-#       Joins the manifest with each name's last fork line across the logs
+#       Joins the manifest with each name's last matching line across the logs
 #       (<kind> is mac or cloud, what machine the log came from) into
 #       ssnbler_sweep.csv. Refuses while a name has no fork line, unless
 #       REPORT_PARTIAL=1 (then writes data/ssnbler/sweep_status.csv instead).
@@ -33,10 +35,22 @@ dir=data/ssnbler
 manifest=$dir/sweep_manifest.csv
 fork_sha=37ca338
 fork="NewGraphEnvironment/SSNbler@$fork_sha"
-# SWEEP_GROUPS (group codes) and SWEEP_BASINS narrow an export, to re-export one
-# subset or to try the sweep small; unset, export takes every group and the seven
-# basins
-basins=${SWEEP_BASINS-100 200 300 500 600 700 800}
+# SWEEP_GROUPS (group codes) and SWEEP_BASINS (top-level codes) narrow an export,
+# to re-export a subset or to try the sweep small: with either set, the other one
+# unset means none, and the rows exported replace theirs in an existing manifest
+# of the same tree build, leaving the others (and their files) as they were. With
+# neither set, export takes every group and the seven basins and writes a new
+# manifest.
+narrowed=""
+[ -z "${SWEEP_GROUPS+x}${SWEEP_BASINS+x}" ] || narrowed=1
+if [ -n "$narrowed" ]; then
+  basins=${SWEEP_BASINS:-}
+  groups_only=${SWEEP_GROUPS:-}
+  [ -n "$basins$groups_only" ] || { echo "SWEEP_GROUPS and SWEEP_BASINS name nothing to export" >&2; exit 1; }
+else
+  basins="100 200 300 500 600 700 800"
+  groups_only=""
+fi
 
 die() {
   echo "$*" >&2
@@ -69,11 +83,13 @@ export_all() {
   local subsets=$dir/sweep_subsets.txt psqlin=$dir/sweep_outlets.psql outlets=$dir/sweep_outlets.tsv
   psql "$DATABASE_URL" -X -q -A -t -v ON_ERROR_STOP=1 -c \
     "SELECT DISTINCT watershed_group_code FROM whse_basemapping.fwa_stream_networks_mainflow_tree ORDER BY 1" \
-    | awk -v only="${SWEEP_GROUPS:-}" 'NF && (only == "" || index(" " only " ", " " $1 " ")) { printf "sw_%s group - %s\n", tolower($1), $1 }' > "$subsets"
+    | awk -v narrowed="$narrowed" -v only="$groups_only" 'NF && (!narrowed || index(" " only " ", " " $1 " ")) { printf "sw_%s group - %s\n", tolower($1), $1 }' > "$subsets"
   for b in $basins; do echo "sw_basin_$b basin $b -"; done >> "$subsets"
   echo "$(wc -l < "$subsets" | tr -d ' ') subsets"
 
-  # the tree build these files come from, so a run refuses files of another build
+  # the tree build these files come from, recorded in the manifest's first line;
+  # a narrowed export merges only into a manifest of the same build. (What ties a
+  # copied file to the manifest on another machine is its md5.)
   local build
   build=$(psql "$DATABASE_URL" -X -q -A -t -v ON_ERROR_STOP=1 -c \
     "SELECT count(*) || ' ' || md5(string_agg(linear_feature_id || ':' || upstream_area_ha, ',' ORDER BY linear_feature_id))
@@ -91,10 +107,18 @@ export_all() {
   [ "$(wc -l < "$outlets")" -eq "$(wc -l < "$subsets")" ] || die "the outlet counts did not come back for every subset ($outlets)"
 
   local tmp=$manifest.tmp
-  {
-    echo "# tree: $build  exported: $(date -u +%FT%TZ)"
-    echo "name,kind,wscode,grp,lines,md5,outlets,outlet_segments,onward,edge,dead_end,cut_off,no_parent,near_1m,path,est_gb,est_topology_min,est_area_min,area"
-  } > "$tmp"
+  if [ -n "$narrowed" ] && [ -f "$manifest" ]; then
+    [ "$(head -1 "$manifest" | sed 's/^# tree: \(.*\)  exported: .*/\1/')" = "$build" ] \
+      || die "$manifest is from another tree build; export everything (unset SWEEP_GROUPS and SWEEP_BASINS)"
+    # keep every row this export does not replace
+    awk 'NR == FNR { redo[$1] = 1; next } /^#/ || /^name,/ || !(substr($0, 1, index($0, ",") - 1) in redo)' \
+      "$subsets" "$manifest" > "$tmp"
+  else
+    {
+      echo "# tree: $build  exported: $(date -u +%FT%TZ)"
+      echo "name,kind,wscode,grp,lines,md5,outlets,outlet_segments,onward,edge,dead_end,cut_off,no_parent,near_1m,path,est_gb,est_topology_min,est_area_min,area"
+    } > "$tmp"
+  fi
   while read -r name kind wscode grp; do
     SSNBLER_EXPORT=only SSNBLER_AREA=1 ./ssnbler_check.sh 1 "$name" "$wscode" "$grp" > /dev/null \
       || die "export of $name failed"
@@ -121,11 +145,13 @@ row() {
     END { exit !found }' "$manifest"
 }
 
-# the exit status of a name's last line on the fork in runs.log, or nothing
+# the exit status of a name's last matching line in runs.log, or nothing: on the
+# fork, with the manifest's GeoPackage md5, expected outlets and area flag
 last_exit() {
   [ -f "$dir/runs.log" ] || return 0
-  awk -v n="$1" -v fork="$fork" '$3 == n && index($0, fork) {
-    for (i = 4; i <= NF; i++) if ($i ~ /^exit=/) e = substr($i, 6) }
+  awk -v n="$1" -v fork="$fork" -v md5="gpkg_md5=$2" -v ex="expected=$3" -v ar="area_step=$4" '
+    $3 == n && index($0, fork) && index(" " $0 " ", " " md5 " ") && index(" " $0 " ", " " ex " ") && index(" " $0 " ", " " ar " ") {
+      for (i = 4; i <= NF; i++) if ($i ~ /^exit=/) e = substr($i, 6) }
     END { print e }' "$dir/runs.log"
 }
 
@@ -142,7 +168,7 @@ run_list() {
   grep -v '^[[:space:]]*\(#\|$\)' "$list" | while read -r name; do
     r=$(row "$name") || { echo "$name: not in the manifest" | tee -a "$dir/sweep_skipped.log"; continue; }
     eval "$r"
-    e=$(last_exit "$name")
+    e=$(last_exit "$name" "$md5" "$outlets" "$area")
     case $e in 0 | 1 | 6) echo "$name: done (exit $e)"; continue ;; esac
     est=$(estimates "$lines")
     gb=$(echo "$est" | cut -d, -f2)
@@ -178,7 +204,20 @@ report() {
     [ -r "$file" ] || die "cannot read $file"
     awk -v k="$kind" -v fork="$fork" '$3 ~ /^sw_/ && index($0, fork) { print k "\t" $0 }' "$file" >> "$tmp"
   done
-  [ -s "$tmp" ] || die "no sweep line on the fork in any of these logs"
+  # only lines that match the manifest: its GeoPackage md5, expected outlets and
+  # area flag (a line from another export or a hand run never counts)
+  awk 'NR == FNR {
+      if ($0 !~ /^#/ && $0 !~ /^name,/) { split($0, m, ","); want[m[1]] = " gpkg_md5=" m[6] " expected=" m[7] " area_step=" m[19] " " }
+      next
+    }
+    {
+      split($0, t, "\t"); split(t[2], w, " "); n = w[3]; ok = (n in want)
+      if (ok) { split(want[n], k, " "); for (i = 1; i <= 3; i++) if (!index(" " t[2] " ", " " k[i] " ")) ok = 0 }
+      if (ok) print; else dropped++
+    }
+    END { if (dropped) print dropped " lines on the fork do not match the manifest (another export, a hand run or an older line format) and are left out" > "/dev/stderr" }' \
+    "$manifest" "$tmp" > "$tmp.m" && mv "$tmp.m" "$tmp"
+  [ -s "$tmp" ] || die "no sweep line on the fork that matches the manifest in any of these logs"
   local out=ssnbler_sweep.csv
   [ "${REPORT_PARTIAL:-0}" = 0 ] || out=$dir/sweep_status.csv
   # the temperature stations in each group, where data/ssnbler/station_groups.csv

@@ -149,6 +149,13 @@ if [ "$export_run" = only ]; then
   final=0
   exit
 fi
+# the md5 of the file this run reads goes into runs.log, so a line can be matched
+# to the exact file (ssnbler_sweep.sh takes only lines whose md5 is the manifest's)
+if command -v md5sum > /dev/null; then
+  gpkg_md5=$(md5sum "$dir/$name.gpkg" | awk '{ print $1 }')
+else
+  gpkg_md5=$(md5 -q "$dir/$name.gpkg")
+fi
 
 start=$(date +%s)
 # $outlets unquoted: an empty value passes no argument
@@ -267,7 +274,8 @@ result=$(grep -o 'node errors: [0-9]*  outlets: [0-9]*' "$log" || true)
 build=$(grep -o '^ssnbler: .*[^ ]' "$log" | head -1 | tr -d '\n' || true)
 rels=$(grep -o 'relationships: [0-9]*  expected: [0-9]*  edges into two: [0-9]*' "$log" || true)
 area=$(grep -o '^area: .*[^ ]' "$log" | head -1 | tr -d '\n' || true)
-summary="$(date '+%F %T') $name wscode=$wscode group=$group path=${path:-?} expected=${outlets:--} exit=$final r_exit=$r_rc peak_gb=$(awk -v k="$peak" 'BEGIN { printf "%.1f", k / 1048576 }') minutes=$((($(date +%s) - start + 59) / 60)) ${lines:-lines: ?} ${result:-node errors: ?} ${rels:-relationships: ?} ${area:-area: not run} ${build:-ssnbler: ?}"
+# the time in UTC, so lines from machines in different zones sort together
+summary="$(date -u '+%F %TZ') $name wscode=$wscode group=$group path=${path:-?} expected=${outlets:--} area_step=$SSNBLER_AREA gpkg_md5=$gpkg_md5 exit=$final r_exit=$r_rc peak_gb=$(awk -v k="$peak" 'BEGIN { printf "%.1f", k / 1048576 }') minutes=$((($(date +%s) - start + 59) / 60)) ${lines:-lines: ?} ${result:-node errors: ?} ${rels:-relationships: ?} ${area:-area: not run} ${build:-ssnbler: ?}"
 # the log first, so a closed stdout cannot lose the line
 echo "$summary" >> "$dir/runs.log" || echo "could not append to $dir/runs.log" >&2
 echo "$summary" || true
