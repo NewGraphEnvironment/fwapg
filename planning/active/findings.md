@@ -71,7 +71,32 @@ This issue checks the network. Keeping an SSN object for a region is a question 
   0.045 GB x (thousand lines)^2 on the fork (17-18 GB at 21.7k, 24-28 GB at 24.7k); `afv_edges` about
   3.5 min x (edges / 24,732)^2.
 
+## Phase 1 measurements, 2026-12-14 / 15 (this Mac, the fork at 37ca338)
+
+| run | lines | path | peak GB | node errors | outlets | area |
+|---|---|---|---|---|---|---|
+| tributary 360884603 basin (`400.107640`), exported | 3,190 | serial | 0.7 | 0 | 1 | ok, afv 2.43e-05 to 1 |
+| same, `SSNBLER_EXPORT=0`, no `DATABASE_URL` | 3,190 | serial | 0.8 | 0 | 1 | identical |
+| same, `SSNBLER_PARALLEL=1` | 3,190 | parallel | 1.7 | 0 | 1 | identical |
+| LTRE, `-` (whole group) | 8,484 | serial | 2.8 | 0 | 3 | ok, afv 5.35e-07 to 1 |
+| VICT, `-` (coastal) | 1,796 | serial | 0.4 | 0 | 201 | ok, afv 0.000236 to 1 |
+
+- LTRE as a whole group is the same 8,484 lines and 3 outlets as the README's `100.567134` + LTRE run: LTRE lies
+  wholly in the Nechako.
+- `SSNBLER_EXPORT=0 SSNBLER_AREA=1` on a GeoPackage without `upstream_area_ha` exits 5 with the reason (review #16:
+  ogrinfo's exit status does catch the missing column on this GDAL).
+- Linux container (python:3.12-bookworm, amd64 under emulation; procps, mawk): child 300 MB + orphaned tagged
+  worker 200 MB, cap 2 GB, exit 0, peak 0.6; child 700 + worker 450, cap 1 GB, exit 3, peak 1.2, worker killed;
+  child 700 alone, cap 1 GB, exit 0, peak 0.8; the old script exits 4 ("memory could not be sampled"). Mutation:
+  with `|| q in w` removed from the sum, the 700 + 450 run exits 0 at peak 0.7, so the worker term is what
+  catches it.
+- SSNbler's 46,340 threshold is `n_edges >= max.edges` in the fork's `lines_to_lsn` (lines, not nodes), and it
+  stops when `no_cores` exceeds the available cores.
+
 ## Errors Encountered
 
 | Error | Resolution |
 |-------|------------|
+| The Linux stand-in's worker went uncounted (peak 0.3 GB, not 0.5) | The stand-in read the lsn path from `$2`; `Rscript ssnbler_check.R <gpkg> <lsn>` puts it in `$3`. Fixed the stand-in, not the script |
+| The first mutation (`w[$1] = 0`) still exited 3 | `q in w` tests membership, so a 0 still counted every process; the mutation that tests the guard removes `|| q in w` |
+| Docker mounts from the scratchpad under /tmp | Staged the harness under `$HOME` (Docker on this machine shares no /tmp) |

@@ -285,7 +285,7 @@ an outlet count other than the third argument when one is given:
 `ssnbler_check.sh` does both, one run at a time, and kills the run when R and its workers together hold more
 than a cap (in GB):
 
-    ./ssnbler_check.sh 60 klum 400 KLUM 1      # <cap_gb> <name> <wscode> [group|-] [expected outlets]
+    ./ssnbler_check.sh 60 klum 400 KLUM 1      # <cap_gb> <name> <wscode|-> [group|-] [expected outlets]
 
 It writes `data/ssnbler/klum.gpkg`, `data/ssnbler/lsn_klum` and `data/ssnbler/klum.log`, appends a line
 with the exit status, R's own status, peak memory, minutes, lines, result and SSNbler build to
@@ -294,6 +294,23 @@ outlet count, 2 on bad arguments or when another run
 holds the lock, 3 when killed at the cap or by low system memory, 4 when memory could not be sampled, 5 when
 there is no result for any other reason (the export failed, the subset is empty, R failed or was killed from
 outside), 6 when the topology is clean and the area step failed, and 129, 130 or 143 when the script itself is sent HUP, INT or TERM.
+
+A wscode of `-` takes a whole watershed group, whatever watershed codes it holds (46 groups hold two or three
+top-level codes, coastal groups mostly). Three settings in the environment change how a run is made:
+
+- `SSNBLER_EXPORT=0` reads the `data/ssnbler/<name>.gpkg` already there and needs no database, so a machine with
+  R and SSNbler but no FWA can run it from GeoPackages exported elsewhere. `SSNBLER_EXPORT=only` exports and
+  stops, with no lock and no `runs.log` line.
+- `SSNBLER_PARALLEL=1` takes SSNbler's parallel path below 46,340 lines too, where the serial path's memory
+  (growing with the square of the lines) is more than the machine has.
+- `SSNBLER_CORES` sets the parallel path's workers (default 4, never more than the machine has).
+
+`runs.log` records the path taken (`path=serial` or `parallel`) and the expected outlet count (`expected=`, `-`
+for none). The memory sampling works on macOS (resident plus compressed, from `top`) and on Linux (resident
+plus swapped, from `/proc`, with `ps` from procps). On a 3,190-line basin the export, the run from the
+exported file with no database, and the forced parallel path gave the same result line, 2026-12-14.
+
+    SSNBLER_AREA=1 ./ssnbler_check.sh 30 vict - VICT     # a whole group: 1,796 lines, 201 outlets
 
 **Additive function values from the tree's area.** With `SSNBLER_AREA=1` the export carries
 `upstream_area_ha`, and after a clean topology check the script computes additive function values from it with

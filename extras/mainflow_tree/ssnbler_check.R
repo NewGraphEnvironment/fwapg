@@ -23,7 +23,10 @@
 # holds one of the three Skeena test side channels; the line says how many.
 #
 # SSNbler needs its parallel path at 46,340 lines or more. Below that it runs
-# serially, with memory growing as the square of the lines (52 GB at 30,000).
+# serially, with memory growing as the square of the lines (52 GB at 30,000),
+# unless SSNBLER_PARALLEL=1 is in the environment, which takes the parallel path
+# at any size, on SSNBLER_CORES workers (default 4, never more than the machine
+# has: lines_to_lsn refuses that). The path taken is printed as a "path:" line.
 # SSNbler 1.1.2 reports false errors at segments a few cm long, and on the
 # parallel path puts the unsnapped flags on the wrong nodes (pet221/SSNbler#8,
 # ssnbler_reprex.R, README.md); install the fixed fork the README names.
@@ -70,6 +73,8 @@ parallel:::setDefaultClusterOptions(outfile = paste0(lsn_abs, ".workers.log"))
 # precision, so at BC Albers coordinates the 1 mm tolerance acted as several cm:
 # the errors at 239055049 (1.6 cm, USKE) and 141013301 (2.9 cm, MSKE) were that,
 # not the geometry. The fork computes them in double precision (pet221/SSNbler#8).
+use_parallel <- nrow(streams) >= 46340 || identical(Sys.getenv("SSNBLER_PARALLEL"), "1")
+cat("path:", if (use_parallel) "parallel" else "serial", "\n")
 lsn <- SSNbler::lines_to_lsn(
   streams,
   lsn_path = args[2],
@@ -77,8 +82,8 @@ lsn <- SSNbler::lines_to_lsn(
   snap_tolerance = 0.001,
   topo_tolerance = 1,
   overwrite = TRUE,
-  use_parallel = nrow(streams) >= 46340,
-  no_cores = 4,
+  use_parallel = use_parallel,
+  no_cores = min(as.integer(Sys.getenv("SSNBLER_CORES", "4")), parallel::detectCores()),
   verbose = FALSE
 )
 
