@@ -244,9 +244,15 @@ report() {
   # (group,count; it lists only groups that hold one, so a group absent from it
   # holds none) is there. Without it the column is empty, never 0, and says so.
   local stations=$dir/station_groups.csv
-  if [ ! -r "$stations" ]; then
+  if [ ! -e "$stations" ]; then
     echo "no $stations: the stations column is left empty" >&2
     stations=""
+  else
+    # present, so it must be what it says: CODE,count lines and nothing else (an
+    # empty, header-only or tab-separated file would key no group and read 0 for all)
+    [ -r "$stations" ] && [ -s "$stations" ] || die "$stations is unreadable or empty; remove it to leave the column empty"
+    ! grep -qvE '^[A-Z]+,[0-9]+$' "$stations" \
+      || die "$stations has a line that is not CODE,count: $(grep -vE '^[A-Z]+,[0-9]+$' "$stations" | head -1)"
   fi
   # last line per name by its date and time; the manifest's rows in its order
   sort -t$'\t' -k2,2 -s "$tmp" | awk -F'\t' -v partial="${REPORT_PARTIAL:-0}" -v out="$out" -v stfile="$stations" '
@@ -261,7 +267,11 @@ report() {
       split($0, m, ","); name = m[1]; order[++nn] = name; mrow[name] = $0
     }
     END {
-      if (stfile != "") while ((getline st < stfile) > 0) { split(st, sv, ","); nst[sv[1]] = sv[2] }
+      if (stfile != "") {
+        while ((getline st < stfile) > 0) { split(st, sv, ","); nst[sv[1]] = sv[2] }
+        for (i = 1; i <= nn; i++) { split(mrow[order[i]], m, ","); if (m[2] == "group" && (m[4] in nst)) hit++ }
+        if (!hit) { print stfile " names none of the manifest'"'"'s groups" > "/dev/stderr"; exit 1 }
+      }
       print "name,kind,wscode,grp,lines,stations,sql_outlets,onward,edge,dead_end,cut_off,no_parent,near_1m,exit,r_exit,path,ssnbler_outlets,node_errors,relationships,peak_gb,minutes,area,ssnbler,machine,date" > out
       missing = 0
       for (i = 1; i <= nn; i++) {
