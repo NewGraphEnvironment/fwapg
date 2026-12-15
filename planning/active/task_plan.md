@@ -91,8 +91,8 @@ What exploration found, all measured 2026-12-14 on the local fwapg (tree of 2026
 
 ## Phase 4: explain every run that is not clean
 
-- [ ] For each node error: map it, and compare it with `fwapg.mainflow_tree_qa` and the network geometry. Decide whether it is real FWA topology or an SSNbler defect.
-- [ ] For an outlet mismatch (SSNbler ≠ SQL): find the nodes that differ, and decide whether the cause is the SQL or SSNbler.
+- [x] For each node error: map it, and compare it with `fwapg.mainflow_tree_qa` and the network geometry. Decide whether it is real FWA topology or an SSNbler defect.
+- [x] For an outlet mismatch (SSNbler ≠ SQL): find the nodes that differ, and decide whether the cause is the SQL or SSNbler.
 - [ ] For a defect: a minimal reprex (extend `ssnbler_reprex.R`) and an `upstream-draft` stub on the SSNbler fork, drafted and shown. Nothing is posted to the upstream SSNbler repository without approval.
 - [ ] Exit 3 at the end, after requeues, is reported as a memory result, separately. The README and CSV say which groups ran on the forced parallel path, so their serial path stays unchecked (review #21).
 

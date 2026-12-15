@@ -148,6 +148,51 @@ in the baseline frame and were not placed.
   `SSNBLER_EXPORT=0 SSNBLER_AREA=1 ./ssnbler_check.sh 20 canary_trib 400.107640 - 1` must give 3,190 lines, 0 node
   errors, 1 outlet, 3,189 relationships, afv 2.43e-05 to 1.
 
+## The Mac list, 2026-12-15 01:51Z to 08:49Z (6 h 58 min, one at a time, cap 24 GB)
+
+178 groups, every one with a matching `runs.log` line, none skipped. 172 exit 0 (169 serial, 3 parallel) with the
+area step ok; 6 exit 1 with 1 or 2 node errors each and the area step not run. SSNbler's outlet count equals the
+SQL's in all 178. Peak 23 GB (BEAV); longest 28 min (SETN, 65,311 lines, parallel); 499 run-minutes in all.
+SEYM, flagged by `near_1m`, ran clean; KUMR, also flagged, is one of the six.
+
+### The six node errors
+
+Each error reproduces from its two or three lines alone (`lines_to_lsn` on those lines, as `ssnbler_check.R`
+calls it). Read against the fork's own code (`lines_to_lsn`, the topology check):
+
+| group | error | where | cause |
+|---|---|---|---|
+| CARR | Dangling Node (pointid NA) | chain node 700581831 / 700582127 | SSNbler: interpolated node coordinates |
+| LRAN | Dangling Node (pointid NA) | chain node 119050467 / 119050136 | SSNbler: interpolated node coordinates |
+| TOAD | Dangling Node (pointid NA) | chain node 205058895 / 205057501 (parallel path) | SSNbler: interpolated node coordinates |
+| SAHT | Unsnapped Node x2 | confluence 173017514 / 173017513 / 173017533 | SSNbler: interpolated node coordinates, split by rounding |
+| COWN | Intersection Without Node | confluence 710277111 / 868144274 / 868144275 | FWA: 868144274's downstream end is 0.125 mm from the other two |
+| KUMR | Dangling Node at an Outlet | the 0.95 m mouth segment 93002030 | the 1 m `topo_tolerance` is longer than the segment |
+
+- **Interpolated node coordinates (SSNbler, 4 groups).** `lines_to_lsn` takes every edge end from
+  `st_line_sample(in_edges, sample = c(0, 1))`, which interpolates along the line. On a line with many vertices the
+  sampled end differs in the last bits from the vertex: CARR's shared end, bitwise identical in the database
+  (y 917505.7119999994 on both lines), samples as 917505.71199999936 from one line and 917505.71199999948 from the
+  other. The intersection test (`st_intersection(in_edges, in_edges)`, then `st_intersects` of each point against
+  those sampled ends, exact) then matches one end only, and a match count of 1 is reported as "Dangling Node"
+  (with pointid NA and nodecat "Confluence", though the node in `nodes.gpkg` is a Pseudonode with one edge in and
+  one out). At SAHT the node lies on a half cent (y 1572565.2850000001): two lines sample it as ...2850000001
+  and one as ...2849999999, which round (to the 2 decimals `snap_tolerance = 0.001` gives) to .29 and .28, so two
+  nodes survive at one place and both read as unsnapped. Straight two-point lines sample their ends exactly and
+  do not show it. The same two CARR lines report "Dangling Node" on CRAN's 1.1.2 and on the fork
+  (`ssnbler_reprex.R`, case C). The edge relationships and outlets are right in all four.
+- **COWN** is the FWA's own geometry: the downstream end of 868144274 (edge type 1450) lies 0.000125 m from the
+  node the other two lines share, so it crosses 710277111 at a point that is no line's end. Inside the 1 mm snap
+  tolerance; the relationships are right.
+- **KUMR**: with `topo_tolerance = 1` the 1 m buffer around the outlet of the 0.95 m segment is crossed by the two
+  lines flowing into its top, the "Dangling Node" test; with 0.5 the same three lines give no error and the same
+  node classes.
+- No outlet mismatch: SSNbler's count equals the SQL's in all 178.
+- Drafted for upstream, not posted: the interpolated-ends defect, filed on the SSNbler fork as an
+  `upstream-draft` issue with a standalone reprex (two FWA lines; the same result on CRAN 1.1.2 and the fork).
+  The upstream issue on the earlier precision defects is open and with its maintainer, so the likely home is a
+  short note there, on the owner's word.
+
 ## Errors Encountered
 
 | Error | Resolution |
