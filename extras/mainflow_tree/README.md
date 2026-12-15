@@ -407,6 +407,39 @@ Re-run on the fork at 37ca338 (2026-10-10 and 11), the same exports:
   (`runs.log` reads `local`); the R code is identical. USKE and MSKE ran on both, the second time installed
   from GitHub at 37ca338.
 
+### Every watershed group and the big basins
+
+`ssnbler_sweep.sh` checks every watershed group (`sw_<group>`, the whole group with `-`) and the seven
+top-level river basins not checked before (`sw_basin_100`, `200`, `300`, `500`, `600`, `700`, `800`; the
+Skeena, `400`, ran clean on the fork above) across several machines, from files, so only the machine that
+exports needs the database (NewGraphEnvironment/fwapg#19):
+
+    ./ssnbler_sweep.sh export                     # on the database machine (DATABASE_URL)
+    ./ssnbler_sweep.sh run <list> <cap_gb>        # on each machine, from data/ssnbler/
+    ./ssnbler_sweep.sh report mac:<runs.log> cloud:<runs.log> ...
+
+`export` writes `data/ssnbler/sw_*.gpkg`, each with the tree's upstream area, and
+`data/ssnbler/sweep_manifest.csv`: per subset the lines, the file's md5 and the outlets SSNbler should find,
+counted from the geometry by `sql/ssnbler_outlets.sql` the way `sql/qa_topology.sql` counts nodes (ends in
+1 cm cells), with each outlet's class: `onward` (the water goes on into the tree outside the subset), `edge`
+(a mouth at BC's edge), `dead_end`, `cut_off` or `no_parent` (`fwapg.mainflow_tree_qa`). The count reproduces
+the Nechako's 8, the Skeena's 1, LTRE's 3 and KLUM's 1, and VICT's 201 (a coastal group) equal SSNbler's. Copy
+`data/ssnbler/` (the GeoPackages and the manifest) to each machine.
+
+`run` checks each name in a list, one at a time, with the manifest's outlet count as the expected outlets, so
+SSNbler and the SQL check each other. It needs R with sf, GDAL with the GeoPackage driver, `ps` (procps on
+Linux) and the pinned fork, and refuses to start on any other SSNbler build. It refuses a GeoPackage whose md5
+or line count is not the manifest's, skips a name whose estimated memory is over the cap (listing it in
+`data/ssnbler/sweep_skipped.log` for a larger machine, or for `SSNBLER_PARALLEL=1`), and skips a name whose last
+line on the fork in `runs.log` is exit 0, 1 or 6, so a list can be run again after an interruption and
+reruns only the rest. The area step runs on every group, and on a basin only where `afv_edges` should take
+two hours or less (500, 700 and 800).
+
+`report` takes each name's last line on the fork across the machines' logs and writes `ssnbler_sweep.csv` (one
+row per group and basin: SSNbler's and the SQL's outlets, node errors, relationships, the path, peak memory,
+minutes, the area result, the build and whether a Mac or a cloud machine ran it). An exit of 5 with an
+`r_exit` of 137 is R killed with SIGKILL from outside, on Linux most likely the kernel's out-of-memory killer.
+
 ## Caveats
 
 - The 8 cut-offs, 473 dead ends and 23 outlets with no parent inside BC are not repaired: the segments above each form a drainage with its own

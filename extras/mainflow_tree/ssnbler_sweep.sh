@@ -181,8 +181,12 @@ report() {
   [ -s "$tmp" ] || die "no sweep line on the fork in any of these logs"
   local out=ssnbler_sweep.csv
   [ "${REPORT_PARTIAL:-0}" = 0 ] || out=$dir/sweep_status.csv
+  # the temperature stations in each group, where data/ssnbler/station_groups.csv
+  # (group,count) is there; empty otherwise
+  local stations=$dir/station_groups.csv
+  [ -r "$stations" ] || stations=/dev/null
   # last line per name by its date and time; the manifest's rows in its order
-  sort -t$'\t' -k2,2 -s "$tmp" | awk -F'\t' -v partial="${REPORT_PARTIAL:-0}" -v out="$out" '
+  sort -t$'\t' -k2,2 -s "$tmp" | awk -F'\t' -v partial="${REPORT_PARTIAL:-0}" -v out="$out" -v stfile="$stations" '
     function grab(re, s,    m) { if (match(s, re)) return substr(s, RSTART, RLENGTH); return "" }
     function num(re, s,    t) { t = grab(re, s); sub(/^[^0-9]*/, "", t); return t }
     function q(s) { if (s ~ /[,"]/) { gsub(/"/, "\"\"", s); return "\"" s "\"" } return s }
@@ -194,7 +198,8 @@ report() {
       split($0, m, ","); name = m[1]; order[++nn] = name; mrow[name] = $0
     }
     END {
-      print "name,kind,wscode,grp,lines,sql_outlets,onward,edge,dead_end,cut_off,no_parent,near_1m,exit,r_exit,path,ssnbler_outlets,node_errors,relationships,peak_gb,minutes,area,ssnbler,machine,date" > out
+      while ((getline st < stfile) > 0) { split(st, sv, ","); nst[sv[1]] = sv[2] }
+      print "name,kind,wscode,grp,lines,stations,sql_outlets,onward,edge,dead_end,cut_off,no_parent,near_1m,exit,r_exit,path,ssnbler_outlets,node_errors,relationships,peak_gb,minutes,area,ssnbler,machine,date" > out
       missing = 0
       for (i = 1; i <= nn; i++) {
         name = order[i]; split(mrow[name], m, ",")
@@ -203,8 +208,8 @@ report() {
         split(s, w, " ")
         area = grab("area: .* ssnbler: ", s); sub(/ ssnbler: $/, "", area); sub(/^area: /, "", area); sub(/ +$/, "", area)
         build = grab("ssnbler: .*$", s); sub(/^ssnbler: /, "", build)
-        printf "%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
-          name, m[2], m[3], m[4], m[5], m[7], m[9], m[10], m[11], m[12], m[13], m[14],
+        printf "%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
+          name, m[2], m[3], m[4], m[5], (m[2] == "group" ? nst[m[4]] + 0 : ""), m[7], m[9], m[10], m[11], m[12], m[13], m[14],
           num("exit=[0-9]+", s), num("r_exit=[0-9]+", s), substr(grab("path=[a-z?]+", s), 6),
           num("outlets: [0-9]+", s), num("node errors: [0-9]+", s), num("relationships: [0-9]+", s),
           substr(grab("peak_gb=[0-9.]+", s), 9), num("minutes=[0-9]+", s), q(area), q(build),

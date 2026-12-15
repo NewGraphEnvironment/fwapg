@@ -118,6 +118,36 @@ This issue checks the network. Keeping an SSN object for a region is a question 
   cloud log (an earlier exit 3 superseded by a later exit 0), refusing while a name is missing unless
   `REPORT_PARTIAL=1`.
 
+## Station priority, 2026-12-15
+
+The stream-temperature baseline's frame in the wet package (`data/temp_baseline/frame_edfbc29809.rds`, wet at
+b19c9bb6): 209 stations fitted, with coordinates, and 48 dropped, located from `tidyhydat::allstations`, 257 in
+all. Intersected with `fwa_watershed_groups_poly`: 104 watershed groups hold at least one (OKAN 20, COWN 9,
+BULK 8, SQAM 8, LARL 7, ...); 1 station lies outside BC. The list is `data/ssnbler/priority.txt` and the counts
+`data/ssnbler/station_groups.csv` (both gitignored). The other 49 of the 306 ECCC temperature stations are not
+in the baseline frame and were not placed.
+
+## The export and the split, 2026-12-15
+
+- `ssnbler_sweep.sh export`: 01:31:11Z to 01:38:50Z (7.7 min) on the database machine. 253 subsets (246 groups,
+  7 basins), 9.8 GB of GeoPackages (the Mackenzie 1.6 GB, the Fraser 1.3 GB). Tree line `4510368
+  0e553e9e069aa758e76b5421ca3b5023`. The groups' lines sum to the tree's 4,510,368.
+- The groups' SQL outlets sum to the tree's own QA totals: 26,690 at BC's edge, 473 dead ends, 8 cut-offs,
+  23 `no_parent`, plus 253 `onward` (where a river leaves one group for the next). No subset has two segments
+  ending at one outlet node (no convergence predicted). `near_1m` > 0 in 5 subsets, where SSNbler may report an
+  unsnapped node: KOTL 2, KUMR 1, SEYM 1, TUTR 1, basin 300 2.
+- Groups: median 2 outlets, 99 with 1, the most 2,732 (coastal).
+- Estimates (manifest): 178 groups at 24 GB or less, about 10 h serial on one machine; 68 serial groups over
+  24 GB (12 over 48, the largest MORK at 76), about 10 h; basins 300/500/600/700/800 about 8 h; the Fraser about
+  10 h and the Mackenzie about 17 h on the parallel path at 4 cores. The area step is on for basins 500, 700 and
+  800 only.
+- Lists (`data/ssnbler/list_*.txt`, gitignored): `list_mac.txt` (178 groups), `list_cloud_groups.txt` (68),
+  `list_cloud_basins.txt` (300 first, then 600, 800, 500, 700), `list_cloud_mackenzie.txt`,
+  `list_cloud_fraser.txt`; station groups first within a list, then largest first. 253 names, none twice.
+- Canary on every machine: `data/ssnbler/canary_trib.gpkg` (the 3,190-line tributary basin with area):
+  `SSNBLER_EXPORT=0 SSNBLER_AREA=1 ./ssnbler_check.sh 20 canary_trib 400.107640 - 1` must give 3,190 lines, 0 node
+  errors, 1 outlet, 3,189 relationships, afv 2.43e-05 to 1.
+
 ## Errors Encountered
 
 | Error | Resolution |
