@@ -21,3 +21,10 @@
 - `/code-check branch`: 4 rounds, plus the plan review (6 reviewer agents in all). Round 2's and round 4's findings were inside the previous round's fix; the loop ended on enumerations (round-3 and round-4 files). Verdict in `review-verdict.md`.
 - Commits: 255005c, df38427, f9873e1, c345709, 19fb646, b90312c.
 - Next: the cloud machines' lists (Phase 3), then explain every non-clean run (Phase 4) and write it down (Phase 5).
+
+## Phase 3 and 4 so far, 2026-12-15
+
+- The Mac list (178 groups) and the basin list (300, 600, 800, 500, 700) ran on this Mac. 175 exit 0; 8 exit 1, every one explained in `findings.md`: 6 subsets hit the interpolated-ends defect (reprex case C, commit 64cc5a9; stub on the SSNbler fork), COWN a 0.125 mm FWA end offset, KUMR a 0.95 m mouth segment under the 1 m tolerance. Outlets equal SQL in all 183.
+- The draft upstream note waits on the owner's word; nothing posted.
+- Left: the Mackenzie, the Fraser and 68 large groups, waiting on a cloud machine (or the larger Mac, the owner's call). Scripts for long runs are frozen in a copy outside the checkout at f9873e1; remove it after the sweep.
+- Next: those lists, then Phase 5 (README results, research file, issue body), `report`, a code-check round over the changes since b90312c.

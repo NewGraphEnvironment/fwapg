@@ -193,6 +193,29 @@ calls it). Read against the fork's own code (`lines_to_lsn`, the topology check)
   The upstream issue on the earlier precision defects is open and with its maintainer, so the likely home is a
   short note there, on the owner's word.
 
+## The basin list, 2026-12-15 08:56Z to 17:39Z (this Mac, cap 24 GB, all on the parallel path at 4 cores)
+
+| basin | lines | outlets (SSNbler = SQL) | exit | node errors | peak GB | minutes | area |
+|---|---|---|---|---|---|---|---|
+| 300 Columbia | 372,476 | 167 | 1 | 2 Unsnapped Node | 14.3 | 174 | not run (over 2 h) |
+| 600 Stikine | 279,479 | 54 | 0 | 0 | 12.6 | 100 | not run (over 2 h) |
+| 800 Yukon | 137,733 | 200 | 1 | 1 Dangling Node | 7.4 | 25 | not run: stops on node errors |
+| 500 Nass | 127,219 | 2 | 0 | 0 | 5.1 | 112 | ok, afv 4.29e-09 to 1 |
+| 700 | 103,452 | 36 | 0 | 0 | 4.3 | 114 | ok, afv 1.27e-08 to 1 |
+
+Relationships equal the expected count in all five. Both errors are the interpolated-ends defect (reprex case C),
+each reproduced from its own lines with `lines_to_lsn` alone, the lines reversed into flow direction as
+`ssnbler_check.R` does:
+
+- 300: 706606098 (1450), 706606099 and 706606202 (1475) meet at (1572618.865, 785265.871), bitwise equal in the
+  database. Sampled at its end, 706606202 gives x 1572618.8650000000 where the other two give ...0002, so rounding
+  to 2 decimals gives .86 and .87: two "Unsnapped Node" at a half-cent x.
+- 800: 225019559 (12 vertices) and 225019602 (17) meet at (720886.98, 1610346.555); sampled, 225019602's end x is
+  ...0006 against ...0004: "Dangling Node", pointid NA, Confluence.
+
+So the defect gives 8 false errors in 6 of the 183 subsets run so far (CARR, LRAN, TOAD, SAHT, basins 300 and 800).
+800's area step is unmeasured because the check stops before it on any node error.
+
 ## Errors Encountered
 
 | Error | Resolution |
