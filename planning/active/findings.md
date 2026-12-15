@@ -93,6 +93,31 @@ This issue checks the network. Keeping an SSN object for a region is a question 
 - SSNbler's 46,340 threshold is `n_edges >= max.edges` in the fork's `lines_to_lsn` (lines, not nodes), and it
   stops when `no_cores` exceeds the available cores.
 
+## Phase 2, outlet SQL and the driver, 2026-12-15
+
+`sql/ssnbler_outlets.sql` against known counts (lines, outlets, then onward / edge / dead_end / cut_off / no_parent):
+
+| subset | lines | outlets | classes | known |
+|---|---|---|---|---|
+| Nechako `100.567134` | 209,531 | 8 | 1 / 0 / 6 / 0 / 1 | 8 (README: mouth, 6 dead ends, UEUT no_parent) |
+| Skeena `400` | 261,764 | 1 | 0 / 1 / 0 / 0 / 0 | 1 |
+| LTRE `100.567134` + LTRE | 8,484 | 3 | 1 / 0 / 2 / 0 / 0 | 3 |
+| KLUM `400` + KLUM | 24,732 | 1 | 1 / 0 / 0 / 0 / 0 | 1 |
+| tributary `400.107640` | 3,190 | 1 | 1 / 0 / 0 / 0 / 0 | 1 |
+| LTRE `-` | 8,484 | 3 | as above | 3 (SSNbler, Phase 1) |
+| VICT `-` | 1,796 | 201 | 0 / 201 / 0 / 0 / 0 | 201 (SSNbler, Phase 1) |
+
+- The node table takes 45 s to build; each subset then takes under a second (the Skeena 0.3 s).
+- No dead end has a junction gap under 1 m (`fwapg.mainflow_tree_qa`: 473 dead ends, the smallest gap 1.15 m;
+  4 of the 8 cut-offs have one), so review #11's case predicts none. `near_1m` (an outlet node with another
+  subset end within 1 m) is 0 in every fixture; widened to 200 m on LTRE it finds 3, so the check can fire.
+- Rehearsal of `ssnbler_sweep.sh` in a scratch copy on LKEL, LTRE and VICT: export (1 min, the manifest's tree
+  line `4510368 0e553e9e...`, the build of 2026-11-20), run (all exit 0, expected outlets passed and matched),
+  a second run skips all three as done, a GeoPackage changed by one byte is refused by md5, a cap below the
+  estimate skips with `needs a larger machine`, and `report` keeps a name's last fork line across a mac and a
+  cloud log (an earlier exit 3 superseded by a later exit 0), refusing while a name is missing unless
+  `REPORT_PARTIAL=1`.
+
 ## Errors Encountered
 
 | Error | Resolution |
@@ -100,3 +125,5 @@ This issue checks the network. Keeping an SSN object for a region is a question 
 | The Linux stand-in's worker went uncounted (peak 0.3 GB, not 0.5) | The stand-in read the lsn path from `$2`; `Rscript ssnbler_check.R <gpkg> <lsn>` puts it in `$3`. Fixed the stand-in, not the script |
 | The first mutation (`w[$1] = 0`) still exited 3 | `q in w` tests membership, so a 0 still counted every process; the mutation that tests the guard removes `|| q in w` |
 | Docker mounts from the scratchpad under /tmp | Staged the harness under `$HOME` (Docker on this machine shares no /tmp) |
+| `report` died with `tmp: unbound variable` after writing | The EXIT trap named a `local`; made the temp path global |
+| `report` refused `<(...)` inputs (`no /dev/fd/63`) | Tested inputs with `-r`, not `-f` |
