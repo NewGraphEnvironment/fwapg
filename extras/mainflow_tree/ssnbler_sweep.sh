@@ -95,6 +95,8 @@ export_all() {
     grep -q "^sw_[a-z]* group - $c\$" "$subsets" || die "SWEEP_GROUPS: $c is no watershed group in the tree (codes are upper case, space-separated)"
   done
   [ -s "$subsets" ] || die "nothing to export"
+  # a subset named twice (a basin given twice) is exported once
+  awk '!seen[$1]++' "$subsets" > "$subsets.u" && mv "$subsets.u" "$subsets"
   echo "$(wc -l < "$subsets" | tr -d ' ') subsets"
 
   # the tree build these files come from, recorded in the manifest's first line;
@@ -115,6 +117,11 @@ export_all() {
   } > "$psqlin"
   psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -f "$psqlin" 2> "$dir/sweep_outlets.err" | awk -F'\t' 'NF == 10' > "$outlets"
   [ "$(wc -l < "$outlets")" -eq "$(wc -l < "$subsets")" ] || die "the outlet counts did not come back for every subset ($outlets)"
+  # a subset with no tree lines (a basin code that names none) is refused before any
+  # file is rewritten
+  local empty
+  empty=$(awk -F'\t' '$2 == 0 { printf "%s ", $1 }' "$outlets")
+  [ -z "$empty" ] || die "no tree lines in: $empty"
 
   local tmp=$manifest.tmp
   if [ -n "$narrowed" ] && [ -f "$manifest" ]; then
@@ -203,6 +210,8 @@ run_list() {
 report() {
   [ $# -ge 1 ] || die "usage: ./ssnbler_sweep.sh report <mac|cloud>:<runs.log> ..."
   [ -f "$manifest" ] || die "no $manifest"
+  # a manifest with no rows would give a report of no rows that reads as complete
+  [ "$(grep -vc '^#\|^name,' "$manifest")" -gt 0 ] || die "$manifest has no rows"
   local arg kind file lines
   # global, not local: the EXIT trap runs after this function has returned
   report_tmp=$(mktemp "${TMPDIR:-/tmp}/sweep_runs.XXXXXX")
@@ -217,7 +226,7 @@ report() {
   done
   # only lines that match the manifest: its GeoPackage md5, expected outlets and
   # area flag (a line from another export or a hand run never counts)
-  awk 'NR == FNR {
+  awk 'FILENAME == ARGV[1] {
       if ($0 !~ /^#/ && $0 !~ /^name,/) { split($0, m, ","); want[m[1]] = " gpkg_md5=" m[6] " expected=" m[7] " area_step=" m[19] " " }
       next
     }
@@ -232,9 +241,13 @@ report() {
   local out=ssnbler_sweep.csv
   [ "${REPORT_PARTIAL:-0}" = 0 ] || out=$dir/sweep_status.csv
   # the temperature stations in each group, where data/ssnbler/station_groups.csv
-  # (group,count) is there; empty otherwise
+  # (group,count; it lists only groups that hold one, so a group absent from it
+  # holds none) is there. Without it the column is empty, never 0, and says so.
   local stations=$dir/station_groups.csv
-  [ -r "$stations" ] || stations=/dev/null
+  if [ ! -r "$stations" ]; then
+    echo "no $stations: the stations column is left empty" >&2
+    stations=""
+  fi
   # last line per name by its date and time; the manifest's rows in its order
   sort -t$'\t' -k2,2 -s "$tmp" | awk -F'\t' -v partial="${REPORT_PARTIAL:-0}" -v out="$out" -v stfile="$stations" '
     function grab(re, s,    m) { if (match(s, re)) return substr(s, RSTART, RLENGTH); return "" }
@@ -248,7 +261,7 @@ report() {
       split($0, m, ","); name = m[1]; order[++nn] = name; mrow[name] = $0
     }
     END {
-      while ((getline st < stfile) > 0) { split(st, sv, ","); nst[sv[1]] = sv[2] }
+      if (stfile != "") while ((getline st < stfile) > 0) { split(st, sv, ","); nst[sv[1]] = sv[2] }
       print "name,kind,wscode,grp,lines,stations,sql_outlets,onward,edge,dead_end,cut_off,no_parent,near_1m,exit,r_exit,path,ssnbler_outlets,node_errors,relationships,peak_gb,minutes,area,ssnbler,machine,date" > out
       missing = 0
       for (i = 1; i <= nn; i++) {
@@ -259,7 +272,7 @@ report() {
         area = grab("area: .* ssnbler: ", s); sub(/ ssnbler: $/, "", area); sub(/^area: /, "", area); sub(/ +$/, "", area)
         build = grab("ssnbler: .*$", s); sub(/^ssnbler: /, "", build)
         printf "%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
-          name, m[2], m[3], m[4], m[5], (m[2] == "group" ? nst[m[4]] + 0 : ""), m[7], m[9], m[10], m[11], m[12], m[13], m[14],
+          name, m[2], m[3], m[4], m[5], (m[2] == "group" && stfile != "" ? nst[m[4]] + 0 : ""), m[7], m[9], m[10], m[11], m[12], m[13], m[14],
           num("exit=[0-9]+", s), num("r_exit=[0-9]+", s), substr(grab("path=[a-z?]+", s), 6),
           num("outlets: [0-9]+", s), num("node errors: [0-9]+", s), num("relationships: [0-9]+", s),
           substr(grab("peak_gb=[0-9.]+", s), 9), num("minutes=[0-9]+", s), q(area), q(build),
