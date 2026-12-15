@@ -84,7 +84,17 @@ export_all() {
   psql "$DATABASE_URL" -X -q -A -t -v ON_ERROR_STOP=1 -c \
     "SELECT DISTINCT watershed_group_code FROM whse_basemapping.fwa_stream_networks_mainflow_tree ORDER BY 1" \
     | awk -v narrowed="$narrowed" -v only="$groups_only" 'NF && (!narrowed || index(" " only " ", " " $1 " ")) { printf "sw_%s group - %s\n", tolower($1), $1 }' > "$subsets"
-  for b in $basins; do echo "sw_basin_$b basin $b -"; done >> "$subsets"
+  for b in $basins; do
+    [[ $b =~ ^[0-9]+$ ]] || die "SWEEP_BASINS: $b is not a top-level watershed code"
+    echo "sw_basin_$b basin $b -"
+  done >> "$subsets"
+  # every narrowing code must name a subset, and there must be one: an empty list
+  # would otherwise merge into nothing and empty the manifest
+  local c
+  for c in $groups_only; do
+    grep -q "^sw_[a-z]* group - $c\$" "$subsets" || die "SWEEP_GROUPS: $c is no watershed group in the tree (codes are upper case, space-separated)"
+  done
+  [ -s "$subsets" ] || die "nothing to export"
   echo "$(wc -l < "$subsets" | tr -d ' ') subsets"
 
   # the tree build these files come from, recorded in the manifest's first line;
@@ -111,7 +121,8 @@ export_all() {
     [ "$(head -1 "$manifest" | sed 's/^# tree: \(.*\)  exported: .*/\1/')" = "$build" ] \
       || die "$manifest is from another tree build; export everything (unset SWEEP_GROUPS and SWEEP_BASINS)"
     # keep every row this export does not replace
-    awk 'NR == FNR { redo[$1] = 1; next } /^#/ || /^name,/ || !(substr($0, 1, index($0, ",") - 1) in redo)' \
+    # FILENAME, not NR == FNR, which an empty first file would turn true for the manifest
+    awk 'FILENAME == ARGV[1] { redo[$1] = 1; next } /^#/ || /^name,/ || !(substr($0, 1, index($0, ",") - 1) in redo)' \
       "$subsets" "$manifest" > "$tmp"
   else
     {
