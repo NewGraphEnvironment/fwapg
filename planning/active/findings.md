@@ -1,0 +1,77 @@
+# Findings — Check every watershed group with the fixed SSNbler fork (#19)
+
+## Issue context
+
+Issue body as read 2026-12-14 (no comments). References to another repository's issues are written in words here.
+
+## Problem
+
+The SSNbler fork from #16 (`NewGraphEnvironment/SSNbler@37ca338`) has been checked on only a handful of subsets of the main-flow tree: the USKE and MSKE groups and the Skeena and Bulkley basins. Fewer than ten of BC's 246 watershed groups have been run through `lines_to_lsn()` on either version, and a defect that does not show up in the Skeena would surface only once SSN2 work depends on the network.
+
+## What to do
+
+- Install the fork at the pinned commit: `pak::pak("NewGraphEnvironment/SSNbler@37ca338")`.
+- Run `extras/mainflow_tree/ssnbler_check.sh` on every watershed group the tree covers, one at a time under the memory cap, with each group's `wscode`. Results append to `data/ssnbler/runs.log`.
+- Report every run that does not exit 0, with its node errors, relationship counts and outlet count. Exit 3 (killed at the cap) is a memory result, not a topology one, and is reported separately.
+- For any node error, decide whether it is real FWA topology or another SSNbler defect. A defect gets a minimal reprex and its own upstream issue, drafted for approval and not posted without it.
+
+## What it needs
+
+- A database with the FWA and the main-flow tree loaded.
+- Memory: serial runs on 20,000 to 30,000 lines peaked at 17 to 28 GB on the fork. LSKE peaked at 52 GB on 1.1.2 and has not been re-run on the fork.
+- Time: USKE and MSKE took about 2 minutes each, so the sweep should take hours, not days.
+
+## Done when
+
+- Every group has a line in `runs.log` with `ssnbler: ... NewGraphEnvironment/SSNbler@37ca338`.
+- `extras/mainflow_tree/README.md` and `research/fwa_mainflow_tree.md` state the result: how many groups ran clean, and each one that did not.
+
+Follows #16.
+
+## Since #4 (PR #54)
+
+`ssnbler_check.sh` has an optional area step (`SSNBLER_AREA=1`): after a clean topology check it computes additive function values from the tree's `upstream_area_ha` and requires them to equal plain arithmetic on every edge. A run over every group can turn it on. Run with it so far: KLUM, the Bulkley, LTRE and one small tributary basin. LSKE (about 29,000 lines on the serial path) is still to run where there is memory. SSNbler's `afv_edges` takes time that grows with the square of the edge count (the Bulkley's 52,293 lines took 21 minutes for the whole run), so a group of that size or more is long; the plain arithmetic in `ssnbler_check.R` gives the same values in one pass, which is an option if the SSNbler step is only wanted as a check.
+
+## What a handover needs from this
+
+The stream temperature work (the stream-temperature roadmap issue (wet)) hands this network to a model, so three things matter beyond a clean sweep:
+
+- **Groups holding temperature stations go first.** The baseline's kriging (the baseline issue (wet)) and any network model start there.
+- **Whole basins as well as groups.** A model is fitted on a basin, which runs on SSNbler's parallel path; run the basins that hold stations with the area step on (`SSNBLER_AREA=1`) where there is time and memory for it.
+- **Record each run's outlet count.** A region with more than one outlet (a dead end, an outlet with no parent inside BC) has to be handed over as such.
+
+This issue checks the network. Keeping an SSN object for a region is a question for the network-model issue (wet).
+
+
+## Decisions
+
+- 2026-12-14: the sweep may run on cloud machines as well as on local ones, so that every watershed group can run in about a day.
+
+## Exploration, 2026-12-14 (local fwapg: tree of 2026-10, upstream area of 2026-11-20)
+
+- Tree: 4,510,368 segments in 246 watershed groups. Smallest VICT 1,796, then LKEL 2,218, NBNK 3,832.
+- Parallel path (>= 46,340 lines): SETN 65,311, TOAD 55,650, LIAR 51,359, OWIK 46,908.
+- Serial at >= 30,000 lines (22): MORK 40,525, MMUS 37,058, TOOD 37,029, PINE 36,746, PARS 35,304, INKR 35,265,
+  ULRD 34,639, COAL 34,410, FINL 34,088, KLIN 33,618, HOMA 33,347, USIK 32,153, TOBA 32,024, GRAI 31,590,
+  MSTR 31,289, PCEA 31,264, KNIG 31,155, TATR 30,685, UFRA 30,559, FRAN 30,134, TURN 30,109, BULK 30,046.
+- Size buckets (lines up to: groups): 10k: 49, 20k: 99, 30k: 72, 40k: 21, 50k: 2, 60k: 2, 70k: 1.
+- 46 groups hold 2 or 3 distinct top-level watershed codes (first ltree label), so one wscode per group does
+  not cover them.
+- Tree lines per top-level code: 200 1,345,022 (65 groups) · 100 1,008,717 (69) · 300 372,476 · 910 296,563 ·
+  600 279,479 · 400 261,764 · 900 186,616 · 800 137,733 · 500 127,219 · 915 112,453 · 700 103,452 · 930 84,145 ·
+  920 66,092 · 940 31,261 · 960 30,371 · 990 28,948 · 950 15,495 · 905 8,384 · 970 7,071 · 955 3,505 · 935 2,872 ·
+  925 401 · 945 329.
+- `ssnbler_check.sh` samples memory with `top -l 1 -stats pid,mem` and `sysctl -n kern.memorystatus_level`
+  (macOS only) and lists processes with `ps -axo`; on Linux the samples fail and the run exits 4.
+- `ssnbler_check.R` passes `use_parallel = nrow(streams) >= 46340`.
+- Installed SSNbler here: 1.1.2.9000, RemoteSha 37ca338a68552f34340f35b8394f0207650732f6.
+- The temperature stations (306 ECCC hydrometric stations) are listed in the wet package, not in fwapg's
+  database (no hydrometric table there).
+- Estimates used for routing (to be replaced by the sweep's measurements): serial peak about
+  0.045 GB x (thousand lines)^2 on the fork (17-18 GB at 21.7k, 24-28 GB at 24.7k); `afv_edges` about
+  3.5 min x (edges / 24,732)^2.
+
+## Errors Encountered
+
+| Error | Resolution |
+|-------|------------|
