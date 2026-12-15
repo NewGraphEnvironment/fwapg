@@ -80,11 +80,11 @@ What exploration found, all measured 2026-12-14 on the local fwapg (tree of 2026
 - [x] `report`: merges the `runs.log` lines brought back from each machine with the manifest into `extras/mainflow_tree/ssnbler_sweep.csv`, one row per name, taking each name's last fork line (review #1). Columns: exit, r_exit, node errors, relationships, outlets (SSNbler and SQL, with the SQL classes), peak GB, minutes, path, area result, SSNbler build, machine kind (`mac` or `cloud`, from which machine's log the line came; no host names). An r_exit of 137 is classed as a likely memory kill (review #3). It refuses a name with no fork line.
 - [x] Priority: the groups holding wet's temperature stations go first. Take the station list once from wet and intersect it with `fwa_watershed_groups_poly`. Keep the list in `data/ssnbler/priority.txt` (gitignored), and record in `findings.md` how it was made. The CSV gets a `stations` count column. If the list cannot be had before the sweep, run largest-first and say so.
 - [x] Split the list across machines (review #18, #19): the Mackenzie and the Fraser start first, each on its own cloud machine, as soon as the export is copied. The Columbia goes next as the parallel calibration point (review #2, #14). Then groups estimated over the local cap and the other basins go to cloud machines, the rest to the Macs, balanced by estimated minutes, station groups first.
-- [ ] Right after Phase 1 (review #17): write what a cloud machine needs in an issue in the repo that builds the machines: R, sf, GDAL with the GPKG driver, procps, the pinned fork, cores, memory for the largest serial group and for the Mackenzie on the parallel path, disk for the GeoPackages (review #4). It names no host here.
+- [x] Right after Phase 1 (review #17): write what a cloud machine needs in an issue in the repo that builds the machines: R, sf, GDAL with the GPKG driver, procps, the pinned fork, cores, memory for the largest serial group and for the Mackenzie on the parallel path, disk for the GeoPackages (review #4). It names no host here.
 
 ## Phase 3: run the sweep
 
-- [ ] Export on the database machine; record the manifest's tree build, file sizes and md5s.
+- [x] Export on the database machine; record the manifest's tree build, file sizes and md5s.
 - [ ] On each machine, canaries first: the 3,190-line tributary basin (its result line must equal this Mac's: lines, errors, outlets, relationships, afv range); on each Linux machine also MSKE serial (known 24-28 GB footprint on macOS) and the tributary basin with `SSNBLER_PARALLEL=1`, to calibrate Linux memory and the worker tagging (review #15).
 - [ ] Run the lists. Requeue each exit 3 on a larger machine, or as `SSNBLER_PARALLEL=1` where none has the memory. Rerun each exit 4 or 5 once after reading its log.
 - [ ] Bring every machine's `runs.log` lines back, and each failed run's log and `lsn_<name>/` (review #6). Run `report`.
@@ -110,7 +110,7 @@ What exploration found, all measured 2026-12-14 on the local fwapg (tree of 2026
 ## Validation
 
 - [ ] Tests pass (the Phase 1 container and Mac runs, the Phase 2 outlet fixtures)
-- [ ] `/code-check` clean (`/code-check branch` once over the branch before the PR)
+- [x] `/code-check` clean (`/code-check branch` once over the branch before the PR)
 - [ ] PWF checkboxes match landed work
 - [ ] `/planning-archive` on completion
 

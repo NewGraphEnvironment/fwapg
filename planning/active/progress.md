@@ -12,3 +12,12 @@
 - Completed: `ssnbler_check.sh` takes `-` for a whole group, `SSNBLER_EXPORT=0|only`, `SSNBLER_PARALLEL`, `SSNBLER_CORES`, `path=` and `expected=` in `runs.log`, and samples memory on Linux from /proc. Tested on this Mac (tributary basin three ways, LTRE, VICT) and in a Linux container (cap kill, orphaned worker, old script, mutation).
 - Plan review returned during the phase; findings and verdicts in `review-plan.md`, folded into `task_plan.md`.
 - Next: Phase 2 (outlet SQL fixtures first), and the cloud machine needs issue.
+
+## Phase 2 and code-check, 2026-12-15
+
+- Completed: `sql/ssnbler_outlets.sql` (held to the Nechako 8, Skeena 1, LTRE 3, KLUM 1, and VICT's 201 equal to SSNbler's), `ssnbler_sweep.sh` export / run / report, the station priority (104 groups), the lists for each machine, the cloud machine needs filed in the repo that builds them.
+- The export ran on the database machine: 7.7 min, 253 GeoPackages, 9.8 GB; the groups' outlet classes sum to the tree QA's totals.
+- The Mac list started, was stopped after round 1 (its lines would not have carried the md5 the fix keys on), and restarted from a frozen copy of the scripts at f9873e1. Rounds 2-4 changed export and report only.
+- `/code-check branch`: 4 rounds, plus the plan review (6 reviewer agents in all). Round 2's and round 4's findings were inside the previous round's fix; the loop ended on enumerations (round-3 and round-4 files). Verdict in `review-verdict.md`.
+- Commits: 255005c, df38427, f9873e1, c345709, 19fb646, b90312c.
+- Next: the cloud machines' lists (Phase 3), then explain every non-clean run (Phase 4) and write it down (Phase 5).
