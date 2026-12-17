@@ -28,3 +28,10 @@
 - The draft upstream note waits on the owner's word; nothing posted.
 - Left: the Mackenzie, the Fraser and 68 large groups, waiting on a cloud machine (or the larger Mac, the owner's call). Scripts for long runs are frozen in a copy outside the checkout at f9873e1; remove it after the sweep.
 - Next: those lists, then Phase 5 (README results, research file, issue body), `report`, a code-check round over the changes since b90312c.
+
+## Phase 4, the SSNbler fix, 2026-12-17
+
+- The interpolated-ends defect is fixed and tested on the SSNbler fork (PR #2, draft, into its `newgraph`); 3 review rounds, clean of inside-a-fix findings (10 reviewer agents for #19 in all). Five of the six affected subsets rerun clean on the fixed build. Details in `findings.md`.
+- Decided (owner): fork fix first, then rebuild the results on it, then draft the upstream issue. In the #19 body.
+- Commits: 06bc04e, 66433cf, 6d7763a (review rounds); this entry.
+- Next: the owner's word on merging SSNbler PR #2; then pin, install on both machines, rerun the six subsets, run the 68 groups and the two big basins on the larger Mac, then Phase 5.

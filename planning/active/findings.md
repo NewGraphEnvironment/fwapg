@@ -216,6 +216,14 @@ each reproduced from its own lines with `lines_to_lsn` alone, the lines reversed
 So the defect gives 8 false errors in 6 of the 183 subsets run so far (CARR, LRAN, TOAD, SAHT, basins 300 and 800).
 800's area step is unmeasured because the check stops before it on any node error.
 
+## The interpolated-ends fix on the SSNbler fork, 2026-12-17
+
+- A separate defect from the upstream issue the fork's 37ca338 fixes (distance precision), so it gets its own upstream issue later, not a comment there (owner, 2026-12-17).
+- Fix: `lines_to_lsn()` takes each edge's ends from its first and last vertex with `sf::st_coordinates()` (already imported; `st_startpoint()` is lwgeom's, not sf's, so no new dependency). Branch `fix-vertex-node-ends` on the fork, cut from upstream `main`; draft PR #2 into the fork's `newgraph` (reset to 37ca338). Test `tests/testthat/test-node_ends.R`: CARR's two-line chain and the Columbia's three-line half-centimetre confluence; both fail on 37ca338 (1 and 2 failures) and pass with the fix. Whole suite: 26/0 on the branch, 32/0 merged onto 37ca338.
+- Review: 3 rounds (files `ssnbler-review-round1..3.md`), each one finding fixed (a skip comparing the wrong rows; a fixed output directory that could read a stale error file; a vertex count in a comment); no finding inside an earlier fix. Round 1 found old and new outputs byte-identical on SSNbler's MF_streams sample (serial, parallel, XYZ, XYZM).
+- Reruns with the fix merged onto 37ca338, in a separate R library: CARR, LRAN, SAHT, TOAD and the Yukon basin (800) all give 0 node errors; relationships and outlets equal the SQL counts (2, 49, 1, 1, 200). The Yukon's area step was cut off by a 2 h timeout set for the test (estimate 109 min on top of the topology), so it is still unmeasured. The Columbia (3 h) waits for the pinned build.
+- The larger Mac had its disk freed for the 68 large groups and the two big basins (2026-12-17).
+
 ## Errors Encountered
 
 | Error | Resolution |
