@@ -35,3 +35,10 @@
 - Decided (owner): fork fix first, then rebuild the results on it, then draft the upstream issue. In the #19 body.
 - Commits: 06bc04e, 66433cf, 6d7763a (review rounds); this entry.
 - Next: the owner's word on merging SSNbler PR #2; then pin, install on both machines, rerun the six subsets, run the 68 groups and the two big basins on the larger Mac, then Phase 5.
+
+## Phase 4, the last two reruns, 2026-12-18
+
+- The Columbia (300) and the Yukon (800, with its area step) rerun clean on the fixed build: all six affected subsets now give 0 node errors and outlets equal to SQL. SSNbler PR #2's body and the fork stub (SSNbler#1) carry the results; the stub now says the upstream note is its own issue.
+- Commits: 57ab8d4.
+- Open: whether the 175 clean results from 37ca338 stand on the new pin or get a spot-check (round 1 found old and new outputs byte-identical on `MF_streams`, which argues they stand); decide when pinning, say so in the README.
+- Next: the owner's word on merging SSNbler PR #2; then pin `ssnbler_sweep.sh` to the merged commit, install on both Macs, run the 68 groups and the Fraser and the Mackenzie on the larger Mac, then Phase 5.
