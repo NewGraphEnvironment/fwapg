@@ -42,3 +42,12 @@
 - Commits: 57ab8d4.
 - Open: whether the 175 clean results from 37ca338 stand on the new pin or get a spot-check (round 1 found old and new outputs byte-identical on `MF_streams`, which argues they stand); decide when pinning, say so in the README.
 - Next: the owner's word on merging SSNbler PR #2; then pin `ssnbler_sweep.sh` to the merged commit, install on both Macs, run the 68 groups and the Fraser and the Mackenzie on the larger Mac, then Phase 5.
+
+## Phase 3 again, on the merged fix, 2026-12-19
+
+- SSNbler PR #2 merged into the fork's `newgraph` on the owner's word (merge commit 1c49549); the sweep and the README's install line are pinned to it, and it is installed on both machines.
+- Decided (owner): every group and basin reruns on 1c49549, the 179 clean on 37ca338 included, so the results table cites one build. In the #19 body.
+- Canary on this Mac, on 1c49549: identical to the expected line (3,190 lines, 0 node errors, 1 outlet, 3,189 relationships, afv 2.43e-05 to 1).
+- Started 2026-12-19 17:38Z on this Mac, from the frozen copy at 4cd613b: the 178-group Mac list (cap 24), then the five basins (cap 40). The larger Mac gets its own frozen copy and the GeoPackages for the 68 large groups, the Fraser and the Mackenzie; canary there first.
+- Commits: 4cd613b.
+- Next: the larger Mac's canary and lists; `report` once every name has a 1c49549 line; then Phase 5.
