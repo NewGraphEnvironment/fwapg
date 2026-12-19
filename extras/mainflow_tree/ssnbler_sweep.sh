@@ -33,7 +33,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 dir=data/ssnbler
 manifest=$dir/sweep_manifest.csv
-fork_sha=37ca338
+fork_sha=1c49549
 fork="NewGraphEnvironment/SSNbler@$fork_sha"
 # SWEEP_GROUPS (group codes) and SWEEP_BASINS (top-level codes) narrow an export,
 # to re-export a subset or to try the sweep small: with either set, the other one

@@ -269,7 +269,7 @@ so the additive function values are the whole tree's on 5,455 lines. See `ssn/RE
 SSNbler 1.1.2 on CRAN reports false node errors on FWA data (below). Install the fix from the
 NewGraphEnvironment fork, pinned:
 
-    Rscript -e 'pak::pak("NewGraphEnvironment/SSNbler@37ca338")'
+    Rscript -e 'pak::pak("NewGraphEnvironment/SSNbler@1c49549")'
 
 `ssnbler_check.R` builds a landscape network from a tree subset with `SSNbler::lines_to_lsn(check_topology =
 TRUE)`, reversing every line. It prints the SSNbler build it ran, and fails on any node error, on edge
