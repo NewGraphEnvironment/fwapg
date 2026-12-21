@@ -23,7 +23,10 @@
 # holds one of the three Skeena test side channels; the line says how many.
 #
 # SSNbler needs its parallel path at 46,340 lines or more. Below that it runs
-# serially, with memory growing as the square of the lines (52 GB at 30,000).
+# serially, with memory growing as the square of the lines (52 GB at 30,000),
+# unless SSNBLER_PARALLEL=1 is in the environment, which takes the parallel path
+# at any size, on SSNBLER_CORES workers (default 4, never more than the machine
+# has: lines_to_lsn refuses that). The path taken is printed as a "path:" line.
 # SSNbler 1.1.2 reports false errors at segments a few cm long, and on the
 # parallel path puts the unsnapped flags on the wrong nodes (pet221/SSNbler#8,
 # ssnbler_reprex.R, README.md); install the fixed fork the README names.
@@ -64,12 +67,17 @@ parallel:::setDefaultClusterOptions(outfile = paste0(lsn_abs, ".workers.log"))
 # (lines_to_lsn: ndec <- get_decimals(snap_tolerance) - 1), so 0.001 rounds to
 # 1 cm, the precision of qa_topology.sql (which joins ends in the same 1 cm cell
 # rather than by distance), 0.01 to 0.1 m and the default 0 to 10 m.
-# topo_tolerance changed nothing here (1 m and 1 cm gave the same errors).
+# topo_tolerance changed nothing for the precision errors below (1 m and 1 cm gave the
+# same errors), but it decides two errors in the province-wide sweep: a mouth segment
+# shorter than it, with two lines flowing into its top, reads as a Dangling Node
+# (KUMR 0.95 m, TUTR 0.37 m; README, "Every watershed group and the big basins").
 #
 # In 1.1.2 the distances came from pdist::pdist(), which works in single
 # precision, so at BC Albers coordinates the 1 mm tolerance acted as several cm:
 # the errors at 239055049 (1.6 cm, USKE) and 141013301 (2.9 cm, MSKE) were that,
 # not the geometry. The fork computes them in double precision (pet221/SSNbler#8).
+use_parallel <- nrow(streams) >= 46340 || identical(Sys.getenv("SSNBLER_PARALLEL"), "1")
+cat("path:", if (use_parallel) "parallel" else "serial", "\n")
 lsn <- SSNbler::lines_to_lsn(
   streams,
   lsn_path = args[2],
@@ -77,8 +85,8 @@ lsn <- SSNbler::lines_to_lsn(
   snap_tolerance = 0.001,
   topo_tolerance = 1,
   overwrite = TRUE,
-  use_parallel = nrow(streams) >= 46340,
-  no_cores = 4,
+  use_parallel = use_parallel,
+  no_cores = min(as.integer(Sys.getenv("SSNBLER_CORES", "4")), parallel::detectCores()),
   verbose = FALSE
 )
 

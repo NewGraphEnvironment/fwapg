@@ -269,7 +269,7 @@ so the additive function values are the whole tree's on 5,455 lines. See `ssn/RE
 SSNbler 1.1.2 on CRAN reports false node errors on FWA data (below). Install the fix from the
 NewGraphEnvironment fork, pinned:
 
-    Rscript -e 'pak::pak("NewGraphEnvironment/SSNbler@37ca338")'
+    Rscript -e 'pak::pak("NewGraphEnvironment/SSNbler@1c49549")'
 
 `ssnbler_check.R` builds a landscape network from a tree subset with `SSNbler::lines_to_lsn(check_topology =
 TRUE)`, reversing every line. It prints the SSNbler build it ran, and fails on any node error, on edge
@@ -285,7 +285,7 @@ an outlet count other than the third argument when one is given:
 `ssnbler_check.sh` does both, one run at a time, and kills the run when R and its workers together hold more
 than a cap (in GB):
 
-    ./ssnbler_check.sh 60 klum 400 KLUM 1      # <cap_gb> <name> <wscode> [group|-] [expected outlets]
+    ./ssnbler_check.sh 60 klum 400 KLUM 1      # <cap_gb> <name> <wscode|-> [group|-] [expected outlets]
 
 It writes `data/ssnbler/klum.gpkg`, `data/ssnbler/lsn_klum` and `data/ssnbler/klum.log`, appends a line
 with the exit status, R's own status, peak memory, minutes, lines, result and SSNbler build to
@@ -294,6 +294,23 @@ outlet count, 2 on bad arguments or when another run
 holds the lock, 3 when killed at the cap or by low system memory, 4 when memory could not be sampled, 5 when
 there is no result for any other reason (the export failed, the subset is empty, R failed or was killed from
 outside), 6 when the topology is clean and the area step failed, and 129, 130 or 143 when the script itself is sent HUP, INT or TERM.
+
+A wscode of `-` takes a whole watershed group, whatever watershed codes it holds (46 groups hold two or three
+top-level codes, coastal groups mostly). Three settings in the environment change how a run is made:
+
+- `SSNBLER_EXPORT=0` reads the `data/ssnbler/<name>.gpkg` already there and needs no database, so a machine with
+  R and SSNbler but no FWA can run it from GeoPackages exported elsewhere. `SSNBLER_EXPORT=only` exports and
+  stops, with no lock and no `runs.log` line.
+- `SSNBLER_PARALLEL=1` takes SSNbler's parallel path below 46,340 lines too, where the serial path's memory
+  (growing with the square of the lines) is more than the machine has.
+- `SSNBLER_CORES` sets the parallel path's workers (default 4, never more than the machine has).
+
+`runs.log` records the path taken (`path=serial` or `parallel`) and the expected outlet count (`expected=`, `-`
+for none). The memory sampling works on macOS (resident plus compressed, from `top`) and on Linux (resident
+plus swapped, from `/proc`, with `ps` from procps). On a 3,190-line basin the export, the run from the
+exported file with no database, and the forced parallel path gave the same result line, 2026-12-14.
+
+    SSNBLER_AREA=1 ./ssnbler_check.sh 30 vict - VICT     # a whole group: 1,796 lines, 201 outlets
 
 **Additive function values from the tree's area.** With `SSNBLER_AREA=1` the export carries
 `upstream_area_ha`, and after a clean topology check the script computes additive function values from it with
@@ -337,10 +354,11 @@ SSNbler takes one of two paths, and they differ:
   28 GB at 21,700 lines, 52-54 GB at 29,000-30,000 (footprint, 2026-10-10); on the fork, 17-18 GB at 21,700
   and 24-28 GB at 24,700 (2026-10-11). Check a large basin a watershed group at a time, and never two at once
   (three at once crashed a 64 GB machine).
-- **At 46,340 lines or more it must run in parallel**, in chunks of up to 500 nodes, and memory grows about
-  linearly: on 1.1.2, 3.5 GB at 52,000 lines, 7.5 GB at 106,000, 16 GB for the Nechako (210,000 lines,
+- **At 46,340 lines or more it must run in parallel**, in chunks of up to 500 nodes, and takes far less memory
+  for its size: on 1.1.2, 3.5 GB at 52,000 lines, 7.5 GB at 106,000, 16 GB for the Nechako (210,000 lines,
   23 min), 20 GB for the Skeena (262,000, 35 min); on the fork, 3.8 GB at 52,000 and 10.9 GB for the Skeena,
-  which took 54 min (its distances are computed in R, pdist's in C).
+  which took 54 min (its distances are computed in R, pdist's in C), then 17 GB for the Fraser (1,008,717 lines)
+  and 20 GB for the Mackenzie (1,345,022) at 1c49549.
 
 Two SSNbler 1.1.2 defects produce false errors on FWA data (pet221/SSNbler#8; `ssnbler_reprex.R` reproduces
 both with synthetic lines, and is clean on the fork):
@@ -353,10 +371,21 @@ both with synthetic lines, and is clean on the fork):
   without the chunk's offset, so they land on the wrong nodes; a duplicate split across two chunks is
   missed.
 
-The fork (`NewGraphEnvironment/SSNbler`, branch `fix-pdist-precision-parallel-unsnapped`) computes distances
-in double precision and counts duplicates across chunks (NewGraphEnvironment/fwapg#16). A pull request with
+The fork (`NewGraphEnvironment/SSNbler`; these two fixes on branch `fix-pdist-precision-parallel-unsnapped`
+at 37ca338, now in its `newgraph` branch with the third fix below) computes distances in double precision and counts duplicates across chunks (NewGraphEnvironment/fwapg#16). A pull request with
 these fixes (pet221/SSNbler#9) was closed on 2026-10-22: the maintainer asked to discuss in pet221/SSNbler#8
-first, and has taken it on. The fork stays pinned here until an SSNbler release fixes the errors. Once distances are exact the second defect cannot fire, so no run here
+first, and has taken it on. The fork stays pinned here until an SSNbler release fixes the errors.
+
+A third defect showed in the province-wide sweep below, run on the fork at 37ca338 (`ssnbler_reprex.R`
+case C gives it on 1.1.2 too): **interpolated line
+ends.** `lines_to_lsn` takes each edge's ends with `st_line_sample(sample = c(0, 1))`, which interpolates along
+the line, so on a line with many vertices an end can differ in its last bits from the vertex it should equal.
+Two lines that share an end bit for bit in the database then fail the exact intersection test, and a plain
+chain node reads as a Dangling Node (pointid NA), or a confluence on a half cent rounds into two nodes that read
+as unsnapped. At 37ca338 it gave false errors in CARR, LRAN, TOAD and SAHT and in two basins; the edge relationships and
+outlets were right. The fork takes the ends from the first and last vertex instead (merged into the fork's
+`newgraph` branch as 1c49549, 2026-12-19; NewGraphEnvironment/SSNbler#1 has the reprex). The pin above is that
+build. Once distances are exact the second defect cannot fire, so no run here
 exercises its fix; the fork tests it directly.
 
 In the 2026-10 build, every watershed group holding the Skeena (`400`) or the Nechako (`100.567134`), each
@@ -389,6 +418,85 @@ Re-run on the fork at 37ca338 (2026-10-10 and 11), the same exports:
 - The Skeena and the Bulkley ran on a local build of the branch one wording-only rewrite before 37ca338
   (`runs.log` reads `local`); the R code is identical. USKE and MSKE ran on both, the second time installed
   from GitHub at 37ca338.
+
+### Every watershed group and the big basins
+
+`ssnbler_sweep.sh` checks every watershed group (`sw_<group>`, the whole group with `-`) and the seven
+top-level river basins not checked before (`sw_basin_100`, `200`, `300`, `500`, `600`, `700`, `800`; the
+Skeena, `400`, ran clean on the fork above) across several machines, from files, so only the machine that
+exports needs the database (NewGraphEnvironment/fwapg#19):
+
+    ./ssnbler_sweep.sh export                     # on the database machine (DATABASE_URL)
+    ./ssnbler_sweep.sh run <list> <cap_gb>        # on each machine, from data/ssnbler/
+    ./ssnbler_sweep.sh report mac:<runs.log> cloud:<runs.log> ...
+
+`export` writes `data/ssnbler/sw_*.gpkg`, each with the tree's upstream area, and
+`data/ssnbler/sweep_manifest.csv`: per subset the lines, the file's md5 and the outlets SSNbler should find,
+counted from the geometry by `sql/ssnbler_outlets.sql` the way `sql/qa_topology.sql` counts nodes (ends in
+1 cm cells), with each outlet's class: `onward` (the water goes on into the tree outside the subset), `edge`
+(a mouth at BC's edge), `dead_end`, `cut_off` or `no_parent` (`fwapg.mainflow_tree_qa`). The count reproduces
+the Nechako's 8, the Skeena's 1, LTRE's 3 and KLUM's 1, and VICT's 201 (a coastal group) equal SSNbler's. Copy
+`data/ssnbler/` (the GeoPackages and the manifest) to each machine.
+
+`run` checks each name in a list, one at a time, with the manifest's outlet count as the expected outlets, so
+SSNbler and the SQL check each other. It needs R with sf, GDAL with the GeoPackage driver, `ps` (procps on
+Linux) and the pinned fork, and refuses to start on any other SSNbler build. It refuses a GeoPackage whose md5
+or line count is not the manifest's, skips a name whose estimated memory is over the cap (listing it in
+`data/ssnbler/sweep_skipped.log` for a larger machine, or for `SSNBLER_PARALLEL=1`), and skips a name whose last
+matching line in `runs.log` is exit 0, 1 or 6, so a list can be run again after an interruption and reruns only
+the rest. A line matches when it is on the fork and carries the manifest's GeoPackage md5 (`gpkg_md5=`),
+expected outlets and area flag (`area_step=`), so a line from another export or from a hand run never counts.
+`runs.log` times are UTC, so lines from machines in different zones sort together. `SWEEP_GROUPS` and
+`SWEEP_BASINS` narrow an export to the subsets they name, whose rows then replace theirs in the manifest. The area step runs on every group, and on a basin only where `afv_edges` should take
+two hours or less (500, 700 and 800).
+
+`report` takes each name's last matching line across the machines' logs and writes `ssnbler_sweep.csv` (one
+row per group and basin: SSNbler's and the SQL's outlets, node errors, relationships, the path, peak memory,
+minutes, the area result, the build and whether a Mac or a cloud machine ran it). An exit of 5 with an
+`r_exit` of 137 is R killed with SIGKILL from outside, on Linux most likely the kernel's out-of-memory killer.
+
+Results, the fork at 1c49549, 2026-12-19 to 2026-12-21, on two Macs (64 and 128 GB), from one export of the
+2026-10 tree with the 2026-11-20 area. `ssnbler_sweep.csv` holds every row:
+
+- **All 253 ran, none killed for memory. 250 have 0 node errors; 3 groups have 1 each, none of them
+  SSNbler's.** SSNbler's outlets equal the SQL's in all 253 (27,447 across the groups: 26,690 at BC's edge,
+  473 dead ends, 8 cut-offs, 23 `no_parent` and 253 where a river leaves one group for the next).
+- **The seven basins: 0 node errors**, with one relationship per non-outlet edge, none flowing into two:
+
+  | basin | lines | outlets | minutes | peak GB | area step |
+  |---|---|---|---|---|---|
+  | 100 Fraser | 1,008,717 | 72 | 847 | 17.0 | not run |
+  | 200 Mackenzie | 1,345,022 | 398 | 1,466 | 20.0 | not run |
+  | 300 Columbia | 372,476 | 167 | 297 | 13.6 | not run |
+  | 500 Nass | 127,219 | 2 | 111 | 5.1 | ok |
+  | 600 Stikine | 279,479 | 54 | 117 | 12.8 | not run |
+  | 700 | 103,452 | 36 | 68 | 3.8 | ok |
+  | 800 Yukon | 137,733 | 200 | 71 | 7.4 | ok |
+
+- **The area step: ok on the 243 clean groups and the three basins it ran on**, every value equal to plain
+  arithmetic. It runs only after a clean topology check, so not on the three groups below.
+- **The three node errors are FWA geometry read at the check's tolerances**, and their relationships and
+  outlets are right:
+
+  | group | error | where | why |
+  |---|---|---|---|
+  | KUMR | Dangling Node at an outlet | mouth segment 93002030, 0.95 m | shorter than `topo_tolerance` (1 m): the buffer round the outlet reaches the lines flowing into the segment's top; gone at 0.5 m |
+  | TUTR | Dangling Node at an outlet | mouth segment 212033570, 0.37 m | the same; still there at 0.5 m, gone at 0.3 m |
+  | COWN | Intersection Without Node | confluence of 710277111, 868144274 and 868144275 | 868144274's downstream end is 0.125 mm off the node the other two share: inside the 1 mm snap tolerance, so it crosses a line at a point that is no line's end |
+
+  The manifest's `near_1m` (an outlet node with another segment's end within 1 m) flagged 5 subsets ahead of
+  the runs: KUMR and TUTR, and KOTL, SEYM and the Columbia, which ran clean. Each error reproduces from its three
+  lines alone.
+- **Memory and time.** Serial: up to 4.2 GB below 10,000 lines, 20 GB below 20,000, 40 GB below 30,000, and
+  72 GB for MORK (40,525 lines, 13 min); no serial group took more than 13 min. Parallel (4 workers): 2.8 to
+  3.4 GB for the four groups over 46,340 lines, 20 GB for the Mackenzie. 3,986 run-minutes in all, 2,977 of
+  them the basins. For the two largest basins the manifest's estimates were low on time (x1.4) and high on
+  memory (about x2.7), and a basin's time varied from run to run (the Columbia: 183 min with the fix in a
+  separate library, 297 min at 1c49549, the same R code; 174 min at 37ca338).
+- `ssnbler_check.R` passes `topo_tolerance = 1`, which reads a mouth segment under 1 m with two lines flowing into
+  its top as a Dangling Node (KOTL and SEYM have shorter ones with one line into the top, and ran clean). A tolerance under the shortest mouth segment would clear KUMR and TUTR; it is left at
+  1 here, and the two are explained instead.
+- Changing the pinned build reruns every name: `run` skips a name only on a line from the same build.
 
 ## Caveats
 

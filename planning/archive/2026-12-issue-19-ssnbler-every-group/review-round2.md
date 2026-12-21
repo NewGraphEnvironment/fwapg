@@ -1,0 +1,35 @@
+# Code-check round 2, branch 19-check-every-watershed-group-with-the-fix (e8be862...HEAD)
+
+## Checklist read
+
+- code-check-infra.md: in full (prose; `|` table rows skimmed).
+- code-check-python.md: in full.
+- code-check-shell.md: 10 headings read: "`sed 1d f1 f2 f3` strips only the FIRST file's header", "Reading a file line-by-line drops the last line without a trailing newline", "Two bash 3.2 traps under `set -u`", "`mktemp` template needs enough X's, and a failed `mktemp` leaves an empty var", "On this Mac `stat` and `date` are GNU, so the same flag letter means something else", "A second `trap … EXIT` replaces the first", "awk `==` compares version strings as numbers, so `1.1` matches `1.10`", "`pipefail` fails `cmd | head -N | grep -q` on SIGPIPE", "Put cleanup on the EXIT trap, not RETURN: a shell killed by a signal never runs RETURN", "A variable in a sed replacement is parsed, so its `\` and `&` are not literal". 67 not read (round 1 read 25, listed in review-round1.md).
+- code-check-r.md: 0 headings read this round (no R logic changed by f9873e1; round 1 read 4). 136 not read.
+- code-check-spatial.md: 0 headings read this round (round 1 read the 9 GeoPackage/FWA headings). 101 not read.
+- code-check.md: the prose of all 14 H3s under `## Mechanisms` (table rows skipped); 0 of the 25 other headings read.
+
+Nothing was executed: reads, grep and git only.
+
+## Token coverage
+
+What each token is computed from, against what the code it guards reads.
+
+| token | computed from | read by the guarded code, and not covered |
+|---|---|---|
+| manifest `md5` (export, `ssnbler_sweep.sh:134`) | the bytes of `data/ssnbler/<name>.gpkg` as `ssnbler_check.sh` (SSNBLER_EXPORT=only) wrote it in this export | **covered:** the file `run_list` hands to the check (`:180` compares it before the run). **Not covered:** the manifest's `outlets` and `area` (they have their own tokens below); for a kept row in a narrowed merge, nothing ties its md5 to the build line at the top, which now describes only the rows exported last (each row stays self-consistent: file and outlet count come from one export run). |
+| `gpkg_md5=` in a runs.log line (`ssnbler_check.sh:154-158`) | the local file's bytes, read once before `Rscript` starts | **Not covered:** the bytes R actually opens a few seconds later. An export of the same name on the same machine takes no lock (`SSNBLER_EXPORT=only`, `:87`) and does `rm -f` + rewrite (`:132-133`), so a check running beside it can record the old md5 while R reads the new or half-written file. The line then counts only while the old manifest stands, i.e. if that export dies before its `mv`; narrow, recorded here, not a finding. Also not covered: `ssnbler_check.R` and `ssnbler_check.sh` themselves (a later change to either leaves every earlier "done" line counting), R/sf/GDAL versions, `SSNBLER_PARALLEL`/`SSNBLER_CORES` (`path=` is recorded but not compared). |
+| `expected=` | the 5th argument, which `run_list` takes from the manifest's `outlets` (`:185`) | covered: R's outlet comparison (exit 1 on mismatch) and the relationships check, which uses R's own outlet count. Exact string match; an empty manifest field would never match (reruns, fails safe). |
+| `area_step=` | `$SSNBLER_AREA` after normalisation to 0/1 (`ssnbler_check.sh:71`), set by `run_list` from the manifest's `area` | covered: whether the area step was asked for, which decides exit 0 vs 6 and whether `area: ok` is required. |
+| fork string (`index($0, fork)`) | the `ssnbler:` field R prints from `packageDescription` | covered: the SSNbler build. A substring match anywhere in the line, but no other field can plausibly carry `NewGraphEnvironment/SSNbler@37ca338`. |
+| tree build line (manifest header) | count and md5 of the tree's `linear_feature_id:upstream_area_ha` | now read only by a narrowed export's merge gate (`:111`); the comment at `:90-92` says so. Not covered: what the export reads from `fwa_stream_networks_sp` and `fwapg.mainflow_tree_qa`. Fails toward refusal when the header does not parse. |
+| report row choice | last line per name after a lexical sort of the whole line, which starts `YYYY-MM-DD HH:MM:SSZ` in UTC | the time is the run's end, not its start; lines from before f9873e1 are excluded by the md5 filter, so no local-time line mixes in (accepted). |
+
+## Findings
+
+- **[severity: bug]** extras/mainflow_tree/ssnbler_sweep.sh:86, 107, 110-115, 137 — A narrowed export that matches no subset empties the manifest. `SWEEP_GROUPS` is matched as space-separated upper-case codes against the tree's distinct `watershed_group_code`, so `SWEEP_GROUPS=lske`, `SWEEP_GROUPS=sw_lske` or `SWEEP_GROUPS=LSKE,BULK` (with `SWEEP_BASINS` unset, which now means none) writes an empty `sweep_subsets.txt`. Nothing stops it: line 49 only tests that the variables are non-empty, line 88 prints "0 subsets", and line 107 compares 0 outlet rows with 0 subsets and passes. The build check at 111 passes (same tree). Then the merge awk at 114 gets an empty first file, so `NR == FNR` is true for every line of the manifest: every manifest line goes into `redo` and hits `next`, nothing is printed, `$tmp` is empty, the export loop runs zero times, and line 137 moves the empty file over the manifest and prints "wrote". The manifest is the only record of each copied file's md5 and expected outlets. A narrowed export cannot rebuild it, because 111 then reads an empty header and refuses. A full export does rebuild it, but rewrites every GeoPackage with a new md5 (GDAL stamps the write time, as round 1 noted), so every copy on the other machines is refused and every "done" line everywhere stops matching (`last_exit` and `report` now key on that md5), and the whole sweep reruns. A narrower form of the same input fails silently without data loss: `SWEEP_GROUPS="LSKE,BULK" SWEEP_BASINS=100` re-exports only basin 100 and reports success. This is round-1 fix (2) going wrong one axis over: the merge assumed the export selected at least one row. Refusing an empty `sweep_subsets.txt`, and refusing a `SWEEP_GROUPS` code that matched no group, before anything is written would close both.
+  - **Rule:** code-check.md "A guard that fails toward pass" ; code-check.md "Zero-length, empty, and unset are three different things"
+
+No other issues found in the round-1 fixes. Checked: `last_exit`'s three space-bounded token matches against the line format at `ssnbler_check.sh:278` (no other field contains `expected=`, `gpkg_md5=` or `area_step=`; the relationships text is `expected: `); `report`'s prefilter (`split(want[n], k, " ")` drops the leading space, three tokens), its name from field 3, and its sort on the UTC timestamp; `row()`'s field 19 against the 19-column header and the row built at `:134` (6 + 8 outlet fields + 4 estimate fields + area); the narrowed/full switch at `:44-53` under `set -u` on bash 3.2; the merge's header-row and comment-row passthrough; a failed export inside the loop leaving the old manifest in place (the rewritten files then fail their md5 check, which fails safe).
+
+index, diff and changed files read from file
