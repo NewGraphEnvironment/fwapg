@@ -354,8 +354,8 @@ SSNbler takes one of two paths, and they differ:
   28 GB at 21,700 lines, 52-54 GB at 29,000-30,000 (footprint, 2026-10-10); on the fork, 17-18 GB at 21,700
   and 24-28 GB at 24,700 (2026-10-11). Check a large basin a watershed group at a time, and never two at once
   (three at once crashed a 64 GB machine).
-- **At 46,340 lines or more it must run in parallel**, in chunks of up to 500 nodes, and memory grows about
-  linearly up to the Skeena, more slowly past it: on 1.1.2, 3.5 GB at 52,000 lines, 7.5 GB at 106,000, 16 GB for the Nechako (210,000 lines,
+- **At 46,340 lines or more it must run in parallel**, in chunks of up to 500 nodes, and takes far less memory
+  for its size: on 1.1.2, 3.5 GB at 52,000 lines, 7.5 GB at 106,000, 16 GB for the Nechako (210,000 lines,
   23 min), 20 GB for the Skeena (262,000, 35 min); on the fork, 3.8 GB at 52,000 and 10.9 GB for the Skeena,
   which took 54 min (its distances are computed in R, pdist's in C), then 17 GB for the Fraser (1,008,717 lines)
   and 20 GB for the Mackenzie (1,345,022) at 1c49549.
@@ -371,17 +371,18 @@ both with synthetic lines, and is clean on the fork):
   without the chunk's offset, so they land on the wrong nodes; a duplicate split across two chunks is
   missed.
 
-The fork (`NewGraphEnvironment/SSNbler`, branch `fix-pdist-precision-parallel-unsnapped`) computes distances
-in double precision and counts duplicates across chunks (NewGraphEnvironment/fwapg#16). A pull request with
+The fork (`NewGraphEnvironment/SSNbler`; these two fixes on branch `fix-pdist-precision-parallel-unsnapped`
+at 37ca338, now in its `newgraph` branch with the third fix below) computes distances in double precision and counts duplicates across chunks (NewGraphEnvironment/fwapg#16). A pull request with
 these fixes (pet221/SSNbler#9) was closed on 2026-10-22: the maintainer asked to discuss in pet221/SSNbler#8
 first, and has taken it on. The fork stays pinned here until an SSNbler release fixes the errors.
 
-A third defect showed in the province-wide sweep below, on 1.1.2 and on 37ca338 alike: **interpolated line
+A third defect showed in the province-wide sweep below, run on the fork at 37ca338 (`ssnbler_reprex.R`
+case C gives it on 1.1.2 too): **interpolated line
 ends.** `lines_to_lsn` takes each edge's ends with `st_line_sample(sample = c(0, 1))`, which interpolates along
 the line, so on a line with many vertices an end can differ in its last bits from the vertex it should equal.
 Two lines that share an end bit for bit in the database then fail the exact intersection test, and a plain
 chain node reads as a Dangling Node (pointid NA), or a confluence on a half cent rounds into two nodes that read
-as unsnapped. It gave false errors in CARR, LRAN, TOAD and SAHT and in two basins; the edge relationships and
+as unsnapped. At 37ca338 it gave false errors in CARR, LRAN, TOAD and SAHT and in two basins; the edge relationships and
 outlets were right. The fork takes the ends from the first and last vertex instead (merged into the fork's
 `newgraph` branch as 1c49549, 2026-12-19; NewGraphEnvironment/SSNbler#1 has the reprex). The pin above is that
 build. Once distances are exact the second defect cannot fire, so no run here
