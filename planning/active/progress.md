@@ -51,3 +51,14 @@
 - Started 2026-12-19 17:38Z on this Mac, from the frozen copy at 4cd613b: the 178-group Mac list (cap 24), then the five basins (cap 40). The larger Mac gets its own frozen copy and the GeoPackages for the 68 large groups, the Fraser and the Mackenzie; canary there first.
 - Commits: 4cd613b.
 - Next: the larger Mac's canary and lists; `report` once every name has a 1c49549 line; then Phase 5.
+
+## Phases 3 to 5 on the merged fix, 2026-12-21
+
+- The 128 GB Mac finished at 2026-12-21T14:25:43Z (`groups=0 fraser=0 mackenzie=0`): the Mackenzie clean, 398
+  outlets = SQL, 1,466 min, 20.0 GB. All 253 names have a 1c49549 line: 250 exit 0, KUMR, COWN and TUTR exit 1.
+- Phase 4: TUTR explained (a 0.37 m mouth segment under `topo_tolerance` 1, as KUMR); KOTL, SEYM and the Columbia,
+  also `near_1m`-flagged, are clean.
+- `report` over both machines' `runs.log` wrote `ssnbler_sweep.csv` (253 rows). README results, the interpolated-ends
+  defect, and the research file's "Flow direction" revised; #19's "Done when" ticked with the result.
+- The upstream issue drafted into the SSNbler fork's stub issue (#1), for the owner; nothing posted upstream.
+- Commits: e7e60c4 (findings), 6a952e0 (write-up). Next: code-check rounds 5+ over b90312c..HEAD, archive, PR.

@@ -487,12 +487,12 @@ Results, the fork at 1c49549, 2026-12-19 to 2026-12-21, on two Macs (64 and 128 
   or three lines alone.
 - **Memory and time.** Serial: up to 4.2 GB below 10,000 lines, 20 GB below 20,000, 40 GB below 30,000, and
   72 GB for MORK (40,525 lines, 13 min); no serial group took more than 13 min. Parallel (4 workers): 2.8 to
-  3.4 GB for the four groups over 46,340 lines, 20 GB for the Mackenzie. 3,986 run-minutes in all, 3,061 of
+  3.4 GB for the four groups over 46,340 lines, 20 GB for the Mackenzie. 3,986 run-minutes in all, 2,977 of
   them the basins. For the two largest basins the manifest's estimates were low on time (x1.4) and high on
   memory (about x2.7), and a basin's time varied from run to run (the Columbia: 174, 183 and 297 min on three
   runs).
-- `ssnbler_check.R` passes `topo_tolerance = 1`, which reads any mouth segment under 1 m with tributaries at its
-  top as a Dangling Node. A tolerance under the shortest mouth segment would clear KUMR and TUTR; it is left at
+- `ssnbler_check.R` passes `topo_tolerance = 1`, which reads a mouth segment under 1 m with two lines flowing into
+  its top as a Dangling Node (KOTL and SEYM have shorter ones with one line into the top, and ran clean). A tolerance under the shortest mouth segment would clear KUMR and TUTR; it is left at
   1 here, and the two are explained instead.
 - Changing the pinned build reruns every name: `run` skips a name only on a line from the same build.
 

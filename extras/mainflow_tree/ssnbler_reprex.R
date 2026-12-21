@@ -1,5 +1,5 @@
 # SSNbler 1.1.2: topology check vs coordinate magnitude, serial vs parallel
-# (pet221/SSNbler#8). Synthetic lines only, no database:
+# (pet221/SSNbler#8). No database: synthetic lines (A, B) and two FWA lines (C):
 #
 #   Rscript ssnbler_reprex.R
 #
@@ -7,9 +7,9 @@
 # returns 0 for points a few cm apart, and a 3 cm line reads as an unsnapped node
 # and a divergence. B: on the parallel path the unsnapped flags are chunk-local row
 # numbers, applied to the whole node list, so they land on the wrong nodes. The
-# NewGraphEnvironment/SSNbler fork (README.md) fixes both: every check is clean.
+# NewGraphEnvironment/SSNbler fork (README.md) fixes all three: every check is clean.
 #
-# C, which the fork does not fix (found by the sweep, NewGraphEnvironment/fwapg#19):
+# C, fixed on the fork at 1c49549, not at 37ca338 (found by the sweep, NewGraphEnvironment/fwapg#19):
 # lines_to_lsn takes node coordinates from st_line_sample(sample = c(0, 1)), which
 # interpolates along the line, so on a line with many vertices the sampled end can
 # differ in the last bits from the vertex it stands for. The same node sampled from
@@ -19,7 +19,8 @@
 # "Unsnapped Node". C is two lines of a plain chain from the Freshwater Atlas
 # (linear_feature_id 700581831 and 700582127, watershed group CARR, as SSNbler
 # reads them: reversed into the direction of flow), whose shared end is bitwise
-# identical in the data: errors "Dangling Node" on 1.1.2 and on the fork.
+# identical in the data: errors "Dangling Node" on 1.1.2 and on the fork at 37ca338,
+# none at 1c49549.
 library(sf)
 
 # A straight chain of n lines, 10 m each, digitized downstream (east), with line k

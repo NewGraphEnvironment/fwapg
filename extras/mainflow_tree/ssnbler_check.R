@@ -67,7 +67,10 @@ parallel:::setDefaultClusterOptions(outfile = paste0(lsn_abs, ".workers.log"))
 # (lines_to_lsn: ndec <- get_decimals(snap_tolerance) - 1), so 0.001 rounds to
 # 1 cm, the precision of qa_topology.sql (which joins ends in the same 1 cm cell
 # rather than by distance), 0.01 to 0.1 m and the default 0 to 10 m.
-# topo_tolerance changed nothing here (1 m and 1 cm gave the same errors).
+# topo_tolerance changed nothing for the precision errors below (1 m and 1 cm gave the
+# same errors), but it decides two errors in the province-wide sweep: a mouth segment
+# shorter than it, with two lines flowing into its top, reads as a Dangling Node
+# (KUMR 0.95 m, TUTR 0.37 m; README, "Every watershed group and the big basins").
 #
 # In 1.1.2 the distances came from pdist::pdist(), which works in single
 # precision, so at BC Albers coordinates the 1 mm tolerance acted as several cm:
