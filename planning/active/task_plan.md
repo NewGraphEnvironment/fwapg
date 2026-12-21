@@ -85,9 +85,9 @@ What exploration found, all measured 2026-12-14 on the local fwapg (tree of 2026
 ## Phase 3: run the sweep
 
 - [x] Export on the database machine; record the manifest's tree build, file sizes and md5s.
-- [ ] On each machine, canaries first: the 3,190-line tributary basin (its result line must equal this Mac's: lines, errors, outlets, relationships, afv range); on each Linux machine also MSKE serial (known 24-28 GB footprint on macOS) and the tributary basin with `SSNBLER_PARALLEL=1`, to calibrate Linux memory and the worker tagging (review #15).
-- [ ] Run the lists. Requeue each exit 3 on a larger machine, or as `SSNBLER_PARALLEL=1` where none has the memory. Rerun each exit 4 or 5 once after reading its log.
-- [ ] Bring every machine's `runs.log` lines back, and each failed run's log and `lsn_<name>/` (review #6). Run `report`.
+- [x] On each machine, canaries first: the 3,190-line tributary basin (its result line must equal this Mac's: lines, errors, outlets, relationships, afv range); on each Linux machine also MSKE serial (known 24-28 GB footprint on macOS) and the tributary basin with `SSNBLER_PARALLEL=1`, to calibrate Linux memory and the worker tagging (review #15). Done 2026-12-19: both machines were Macs; the canary gave the same line on each (no Linux machine ran, so the Linux calibration did not apply).
+- [x] Run the lists. Requeue each exit 3 on a larger machine, or as `SSNBLER_PARALLEL=1` where none has the memory. Rerun each exit 4 or 5 once after reading its log. Done: no exit 3, 4 or 5 in the rerun on 1c49549.
+- [x] Bring every machine's `runs.log` lines back, and each failed run's log and `lsn_<name>/` (review #6). Run `report`. Done 2026-12-21: `ssnbler_sweep.csv`, 253 rows.
 
 ## Phase 4: explain every run that is not clean
 
@@ -95,13 +95,13 @@ What exploration found, all measured 2026-12-14 on the local fwapg (tree of 2026
 - [x] For an outlet mismatch (SSNbler ≠ SQL): find the nodes that differ, and decide whether the cause is the SQL or SSNbler.
 - [x] For a defect: a minimal reprex (extend `ssnbler_reprex.R`) and an `upstream-draft` stub on the SSNbler fork, drafted and shown. Nothing is posted to the upstream SSNbler repository without approval.
 - [ ] The owner, 2026-12-17: fix the interpolated-ends defect on the SSNbler fork first (PR #2 into its `newgraph` branch), merge on the owner's word, pin `ssnbler_sweep.sh` and the docs to the merged commit, install it on every machine, rerun the six affected subsets (the Yukon with its area step) and run the remaining lists on it. Only then draft the upstream issue: the bug, a reprex, the fix inline, where it works, a pull request on offer; shown to the owner, not posted without approval.
-- [ ] Exit 3 at the end, after requeues, is reported as a memory result, separately. The README and CSV say which groups ran on the forced parallel path, so their serial path stays unchecked (review #21).
+- [x] Exit 3 at the end, after requeues, is reported as a memory result, separately. The README and CSV say which groups ran on the forced parallel path, so their serial path stays unchecked (review #21). Done: no exit 3, and no group took the forced parallel path.
 
 ## Phase 5: write it down
 
-- [ ] `extras/mainflow_tree/README.md`, "SSNbler check": a "Every watershed group and the big basins" subsection. It gives how many ran clean, each one that did not and why, the seven basins' results, memory and time by path, how to run the sweep, and the outlet classes for the handover. Also the `-` wscode, `SSNBLER_EXPORT`, `SSNBLER_PARALLEL` and Linux.
-- [ ] `research/fwa_mainflow_tree.md`: revise "Flow direction" in place with the province-wide result. Add the serial and parallel memory and time measured across 246 groups, and any new SSNbler fact. Update the header's `**Verified:**`.
-- [ ] Edit the issue #19 body: tick the "Done when" items, and record under `## Decisions` the basin choice, `-` for a whole group, and export-once (review #22).
+- [x] `extras/mainflow_tree/README.md`, "SSNbler check": a "Every watershed group and the big basins" subsection. It gives how many ran clean, each one that did not and why, the seven basins' results, memory and time by path, how to run the sweep, and the outlet classes for the handover. Also the `-` wscode, `SSNBLER_EXPORT`, `SSNBLER_PARALLEL` and Linux.
+- [x] `research/fwa_mainflow_tree.md`: revise "Flow direction" in place with the province-wide result. Add the serial and parallel memory and time measured across 246 groups, and any new SSNbler fact. Update the header's `**Verified:**`.
+- [x] Edit the issue #19 body: tick the "Done when" items, and record under `## Decisions` the basin choice, `-` for a whole group, and export-once (review #22).
 
 ## Owed at the end (reported, done after merge)
 

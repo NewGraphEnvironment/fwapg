@@ -243,8 +243,10 @@ the fork string. The canary (3,190 lines) gave the same line on both Macs: 0 nod
   Mackenzie; 70 names, 69 exit 0.
   - MORK: exit 0, serial, peak 72.0 GB, 13 min.
   - TUTR: exit 1, serial, 29,154 lines, 1 Dangling Node, outlets 50 = SQL's 50, peak 40 GB, 3 min.
-    The manifest flagged it `near_1m` = 1 (a segment near the 1 m tolerance), as it did KUMR. To explain
-    in Phase 4: is it a sub-1 m mouth segment like KUMR?
+    The manifest flagged it `near_1m` = 1 (a segment near the 1 m tolerance), as it did KUMR. Explained
+    2026-12-21: its mouth segment 212033570 is 0.368 m long, with 212033569 and 212033586 flowing into its top.
+    Those three lines alone, reversed as the check reverses them, give the Dangling Node at `topo_tolerance` 1
+    and 0.5 and none at 0.3, with the same node classes (1 confluence, 1 outlet, 2 sources). The KUMR class.
   - The Fraser (basin_100): 1,008,717 lines, exit 0, 0 node errors, 72 outlets = SQL, 1,008,645
     relationships, peak 17.0 GB, 847 min (manifest estimate 613 min and 44.4 GB).
   - The Mackenzie (basin_200): 1,345,022 lines, exit 0, 0 node errors, 398 outlets = SQL, 1,344,624
@@ -254,7 +256,7 @@ the fork string. The canary (3,190 lines) gave the same line on both Macs: 0 nod
 - 253 of 253 names have a 1c49549 line: 250 exit 0, 3 exit 1 (KUMR, COWN, TUTR), no exit 3.
 - Known causes, carried: `ssnbler_check.R` passes `topo_tolerance` 1. KUMR's 0.95 m mouth segment gives a
   Dangling Node at 1 and none at 0.5. COWN segment 868144274's end is 0.000125 m off its node.
-- near_1m so far: KUMR error, SEYM clean, TUTR error; KOTL to check.
+- near_1m: KUMR and TUTR errors; KOTL, SEYM and basin 300 clean (5 flagged subsets).
 - The fix test's skip conditions depend on the platform interpolating inexactly (sf 1.1.2, GEOS 3.13.0,
   arm64); say so in the upstream issue draft.
 
