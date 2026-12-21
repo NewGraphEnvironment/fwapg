@@ -110,10 +110,10 @@ What exploration found, all measured 2026-12-14 on the local fwapg (tree of 2026
 
 ## Validation
 
-- [ ] Tests pass (the Phase 1 container and Mac runs, the Phase 2 outlet fixtures)
+- [x] Tests pass (the Phase 1 container and Mac runs, the Phase 2 outlet fixtures)
 - [x] `/code-check` clean (`/code-check branch` once over the branch before the PR)
-- [ ] PWF checkboxes match landed work
-- [ ] `/planning-archive` on completion
+- [x] PWF checkboxes match landed work
+- [x] `/planning-archive` on completion
 
 Verification, end to end:
 - `ssnbler_check.sh` changes: the known-answer subsets in Phase 1, with export and reuse giving identical result lines. The Linux sampler is proved by a cap kill that the old sampler would miss.
