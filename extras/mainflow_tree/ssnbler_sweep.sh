@@ -64,7 +64,7 @@ md5_of() {
 # Estimates, used only to route and balance the work (the sweep measures the
 # real values). Serial memory grows with the square of the lines (the fork: 17-18
 # GB at 21,700, 24-28 GB at 24,700), parallel memory about linearly (10.9 GB for
-# 261,764 lines); parallel time about as lines^1.8 (3 min at 52,293, 54 min at
+# 261,764 lines; an overestimate past that: 20 GB measured at 1,345,022); parallel time about as lines^1.8 (3 min at 52,293, 54 min at
 # 261,764); afv_edges with the square of the edges (3.5 min at 24,732).
 estimates() {
   awk -v n="$1" -v par="${SSNBLER_PARALLEL:-0}" 'BEGIN {

@@ -355,9 +355,10 @@ SSNbler takes one of two paths, and they differ:
   and 24-28 GB at 24,700 (2026-10-11). Check a large basin a watershed group at a time, and never two at once
   (three at once crashed a 64 GB machine).
 - **At 46,340 lines or more it must run in parallel**, in chunks of up to 500 nodes, and memory grows about
-  linearly: on 1.1.2, 3.5 GB at 52,000 lines, 7.5 GB at 106,000, 16 GB for the Nechako (210,000 lines,
+  linearly up to the Skeena, more slowly past it: on 1.1.2, 3.5 GB at 52,000 lines, 7.5 GB at 106,000, 16 GB for the Nechako (210,000 lines,
   23 min), 20 GB for the Skeena (262,000, 35 min); on the fork, 3.8 GB at 52,000 and 10.9 GB for the Skeena,
-  which took 54 min (its distances are computed in R, pdist's in C).
+  which took 54 min (its distances are computed in R, pdist's in C), then 17 GB for the Fraser (1,008,717 lines)
+  and 20 GB for the Mackenzie (1,345,022) at 1c49549.
 
 Two SSNbler 1.1.2 defects produce false errors on FWA data (pet221/SSNbler#8; `ssnbler_reprex.R` reproduces
 both with synthetic lines, and is clean on the fork):
@@ -483,14 +484,14 @@ Results, the fork at 1c49549, 2026-12-19 to 2026-12-21, on two Macs (64 and 128 
   | COWN | Intersection Without Node | confluence of 710277111, 868144274 and 868144275 | 868144274's downstream end is 0.125 mm off the node the other two share: inside the 1 mm snap tolerance, so it crosses a line at a point that is no line's end |
 
   The manifest's `near_1m` (an outlet node with another segment's end within 1 m) flagged 5 subsets ahead of
-  the runs: KUMR and TUTR, and KOTL, SEYM and the Columbia, which ran clean. Each error reproduces from its two
-  or three lines alone.
+  the runs: KUMR and TUTR, and KOTL, SEYM and the Columbia, which ran clean. Each error reproduces from its three
+  lines alone.
 - **Memory and time.** Serial: up to 4.2 GB below 10,000 lines, 20 GB below 20,000, 40 GB below 30,000, and
   72 GB for MORK (40,525 lines, 13 min); no serial group took more than 13 min. Parallel (4 workers): 2.8 to
   3.4 GB for the four groups over 46,340 lines, 20 GB for the Mackenzie. 3,986 run-minutes in all, 2,977 of
   them the basins. For the two largest basins the manifest's estimates were low on time (x1.4) and high on
-  memory (about x2.7), and a basin's time varied from run to run (the Columbia: 174, 183 and 297 min on three
-  runs).
+  memory (about x2.7), and a basin's time varied from run to run (the Columbia: 183 min with the fix in a
+  separate library, 297 min at 1c49549, the same R code; 174 min at 37ca338).
 - `ssnbler_check.R` passes `topo_tolerance = 1`, which reads a mouth segment under 1 m with two lines flowing into
   its top as a Dangling Node (KOTL and SEYM have shorter ones with one line into the top, and ran clean). A tolerance under the shortest mouth segment would clear KUMR and TUTR; it is left at
   1 here, and the two are explained instead.

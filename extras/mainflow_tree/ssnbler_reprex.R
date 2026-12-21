@@ -20,7 +20,8 @@
 # (linear_feature_id 700581831 and 700582127, watershed group CARR, as SSNbler
 # reads them: reversed into the direction of flow), whose shared end is bitwise
 # identical in the data: errors "Dangling Node" on 1.1.2 and on the fork at 37ca338,
-# none at 1c49549.
+# none at 1c49549. Whether C errors turns on how the platform interpolates: measured
+# with sf 1.1.2 and GEOS 3.13.0 on macOS arm64 only.
 library(sf)
 
 # A straight chain of n lines, 10 m each, digitized downstream (east), with line k
