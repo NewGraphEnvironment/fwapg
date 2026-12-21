@@ -225,6 +225,39 @@ So the defect gives 8 false errors in 6 of the 183 subsets run so far (CARR, LRA
 - Rerun 2026-12-18, same build and library: the Columbia (300) gives 0 node errors, 167 outlets = SQL, relationships 372,309 = expected, in 183 min on the parallel path (topology only). The Yukon (800) with the area step: 0 node errors, 200 outlets, relationships 137,533, area ok (afv 5.39e-08 to 1, equal to plain arithmetic on 137,733 edges), 65 min for the whole run, well under the 109 min area estimate. All six subsets that gave false node errors on 37ca338 are clean on the fix. Logs: scratch only (`fixrun2/`), not committed; the numbers are recorded in SSNbler PR #2's body.
 - The larger Mac had its disk freed for the 68 large groups and the two big basins (2026-12-17).
 
+## The sweep on the merged fix (1c49549), 2026-12-19 to 2026-12-21
+
+Every group and basin reran on `NewGraphEnvironment/SSNbler@1c49549` (the owner, 2026-12-19). Changing
+`fork_sha` in `ssnbler_sweep.sh` made `last_exit()` rerun every name, since it matches `runs.log` lines on
+the fork string. The canary (3,190 lines) gave the same line on both Macs: 0 node errors, 1 outlet,
+3,189 relationships.
+
+- The 64 GB Mac (cap 24 GB for groups, 40 GB for basins), 2026-12-19T17:38Z to 2026-12-20T13:52Z:
+  183 names, 181 exit 0; KUMR and COWN exit 1 with 1 node error each (real FWA geometry, below).
+  Outlets equal SQL's in all 183. 1,303 run-minutes.
+  - Basins on the parallel path at 4 cores: 300 297 min, 13.6 GB (174 min on 37ca338: run time varies);
+    600 117 min, 12.8 GB; 800 71 min with the area step ok, 7.4 GB; 500 111 min with area ok, 5.1 GB;
+    700 68 min with area ok, 3.8 GB.
+  - The six subsets with false errors on 37ca338 are clean.
+- The 128 GB Mac (cap 88 GB for groups, 100 GB for basins): the 68 larger groups, then the Fraser and the
+  Mackenzie; 70 names, 69 exit 0.
+  - MORK: exit 0, serial, peak 72.0 GB, 13 min.
+  - TUTR: exit 1, serial, 29,154 lines, 1 Dangling Node, outlets 50 = SQL's 50, peak 40 GB, 3 min.
+    The manifest flagged it `near_1m` = 1 (a segment near the 1 m tolerance), as it did KUMR. To explain
+    in Phase 4: is it a sub-1 m mouth segment like KUMR?
+  - The Fraser (basin_100): 1,008,717 lines, exit 0, 0 node errors, 72 outlets = SQL, 1,008,645
+    relationships, peak 17.0 GB, 847 min (manifest estimate 613 min and 44.4 GB).
+  - The Mackenzie (basin_200): 1,345,022 lines, exit 0, 0 node errors, 398 outlets = SQL, 1,344,624
+    relationships, peak 20.0 GB, 1,466 min, finished 2026-12-21T14:25Z (estimate 1,029 min, 58.5 GB).
+  - So on the parallel path the manifest underestimates time (x1.38 and x1.42) and overestimates memory
+    (x2.6 and x2.9).
+- 253 of 253 names have a 1c49549 line: 250 exit 0, 3 exit 1 (KUMR, COWN, TUTR), no exit 3.
+- Known causes, carried: `ssnbler_check.R` passes `topo_tolerance` 1. KUMR's 0.95 m mouth segment gives a
+  Dangling Node at 1 and none at 0.5. COWN segment 868144274's end is 0.000125 m off its node.
+- near_1m so far: KUMR error, SEYM clean, TUTR error; KOTL to check.
+- The fix test's skip conditions depend on the platform interpolating inexactly (sf 1.1.2, GEOS 3.13.0,
+  arm64); say so in the upstream issue draft.
+
 ## Errors Encountered
 
 | Error | Resolution |
