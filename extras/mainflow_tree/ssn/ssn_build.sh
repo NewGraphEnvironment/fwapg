@@ -13,19 +13,21 @@ set -euo pipefail
 # fwapg.mainflow_tree_ssn_edges, and under data/: sites.csv, edges.gpkg,
 # sites.gpkg, lsn/, nechako.ssn and build.log.
 #
-# Exits 2, logging nothing, when DATABASE_URL is unset or another SSNbler run
-# holds the lock. Every other run appends one line to data/runs.log, from the EXIT
-# handler, with the stage it reached, and exits 0 when the SSN object is built and
-# every check passed, 1 when anything failed (a check, the server version, psql,
+# Exits 2, logging nothing, when DATABASE_URL is unset, another SSNbler run is
+# going anywhere on this machine (../ssnbler_lock.sh), or the lock cannot be taken.
+# Every other run appends one line to data/runs.log, from the EXIT handler, with
+# the stage it reached, and exits 0 when the SSN object is built and every check
+# passed, 1 when anything failed (a check, the server version, psql,
 # ogr2ogr, R), 129, 130, 131 or 143 on HUP, INT, QUIT or TERM, and 1 or 141 when
 # a reader of its output has gone (a closed tee, head). Neither the status nor the
 # line says why a run stopped. Every run that logs a line and does not exit 0
 # removes nechako.ssn. A signal to the script alone waits for the step running
 # (R included) to end, so the lock is held until then. Not covered by any of this:
-# a kill -9 (no line, a lock the next run takes over, perhaps this run's
-# nechako.ssn), any other signal, a fault before the traps are armed, a signal in
-# the moment before the handler's first command, a runs.log that cannot be
-# written (the handler says so on stderr), and a nechako.ssn that cannot be removed.
+# a kill -9 (no line, perhaps this run's nechako.ssn, and the lock held for as
+# long as the step running lives on), any other signal, a fault before the traps
+# are armed, a signal in the moment before the handler's first command, a runs.log
+# that cannot be written (the handler says so on stderr), and a nechako.ssn that
+# cannot be removed.
 
 name=nechako
 wscode=100.567134
@@ -34,7 +36,10 @@ wscode=100.567134
 max_lines=20000
 
 cd "$(dirname "$0")"
-[ -n "${DATABASE_URL:-}" ] || { echo "DATABASE_URL is not set" >&2; exit 2; }
+# until the handler is armed, a write to a reader that has gone fails and no more,
+# so a refusal keeps its status
+trap : PIPE
+[ -n "${DATABASE_URL:-}" ] || { echo "DATABASE_URL is not set" >&2 || true; exit 2; }
 PSQL="psql $DATABASE_URL -v ON_ERROR_STOP=1 -v wscode=$wscode"
 dir=data
 mkdir -p "$dir"
@@ -53,8 +58,8 @@ on_exit() {
   # closed tee, head) stops the handler before its line and exit "$final"
   trap '' PIPE HUP INT QUIT TERM
   local summary r
-  # a command that fails in here (rm of the lock, the stderr fallback) must not
-  # end the handler before its line and exit "$final", as set -e would
+  # a command that fails in here (the lock's release, the stderr fallback) must
+  # not end the handler before its line and exit "$final", as set -e would
   set +e
   # bash 3.2 keeps the text of a stdout write that failed and puts it at the head
   # of the next $( ), here r and summary; a write to /dev/null empties it first
@@ -63,7 +68,7 @@ on_exit() {
   # run that stops after it would leave one for ssn_compare.R to read; removed
   # while the lock is held, so no other run's object is
   [ "$final" -eq 0 ] || rm -rf "$dir/$name.ssn" || true
-  rm -rf "$lock"
+  lock_release
   # R's own status, which the subshell around it writes when R ends, whatever
   # happened to this script meanwhile; none when the subshell did not live to
   # write it
@@ -74,26 +79,24 @@ on_exit() {
   exit "$final"
 }
 
-# one SSNbler run at a time, shared with ../ssnbler_check.sh: several large
-# networks in memory at once crashed a machine (fwapg#2). The lock is per
-# checkout (it lives under data/), as ../ssnbler_check.sh's is.
-lock=../data/ssnbler/.lock
-mkdir -p ../data/ssnbler
-if ! mkdir "$lock" 2> /dev/null; then
-  holder=$(cat "$lock/pid" 2> /dev/null || true)
-  if [ -n "$holder" ] && kill -0 "$holder" 2> /dev/null; then
-    echo "an SSNbler run holds $lock (pid $holder)" >&2
-    exit 2
-  fi
-  echo "taking over the lock of a run that is gone (pid ${holder:-unknown})" >&2
-fi
-echo $$ > "$lock/pid"
+# PIPE ignored first: bash 5.3 writes to stderr about a failed write or a step the
+# signal ended, and where the reader of stderr has gone, a PIPE inside the trap would
+# end the shell without the handler
+stopped() {
+  trap '' PIPE
+  final=$1
+  exit
+}
+
+# one SSNbler run at a time on this machine, shared with ../ssnbler_check.sh
+. ../ssnbler_lock.sh
+lock_take || exit 2
 trap 'on_exit' EXIT
-trap 'final=129; exit' HUP
-trap 'final=130; exit' INT
-trap 'final=131; exit' QUIT
-trap 'final=143; exit' TERM
-trap 'final=141; exit' PIPE
+trap 'stopped 129' HUP
+trap 'stopped 130' INT
+trap 'stopped 131' QUIT
+trap 'stopped 143' TERM
+trap 'stopped 141' PIPE
 
 # a NULL result (a test over no rows) prints "name|" and fails too
 qa() {

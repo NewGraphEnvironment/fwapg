@@ -8,8 +8,8 @@ a hand-built stream-temperature model, and compared with that model's network (N
     ./reference/reference_rebuild.sh                            # the reference's network, rerun (reference/README.md)
     Rscript ssn_compare.R data/nechako.ssn reference results    # the comparison, into results/
 
-`ssn_build.sh` needs a database with the tree and its upstream area built (`../mainflow_tree.sh`), wet 0.7.3 or
-later and the SSNbler fork `../README.md` names. `ssn_data.R` needs wet and cd 0.6.13. The comparison was run on
+`ssn_build.sh` runs only when neither it nor `../ssnbler_check.sh` is already building a network on the machine
+(`../ssnbler_lock.sh`, which needs `perl`). It needs a database with the tree and its upstream area built (`../mainflow_tree.sh`), wet 0.7.3 or later and the SSNbler fork `../README.md` names. `ssn_data.R` needs wet and cd 0.6.13. The comparison was run on
 2026-12-04 with SSNbler 1.1.2.9000 (the fork at 37ca338), SSN2 0.4.0, wet 0.7.3 and cd 0.6.13.
 
 ### The sites

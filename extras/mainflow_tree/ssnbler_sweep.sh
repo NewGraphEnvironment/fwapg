@@ -22,7 +22,9 @@ set -euo pipefail
 #       the fork and its GeoPackage md5, expected outlets and area flag are the
 #       manifest's, so a line from another export or a hand run never counts. A name estimated over
 #       <cap_gb> is skipped and listed in data/ssnbler/sweep_skipped.log. Passes
-#       SSNBLER_PARALLEL and SSNBLER_CORES through.
+#       SSNBLER_PARALLEL and SSNBLER_CORES through. Stops when another SSNbler run
+#       on this machine, from any checkout, has the lock between two names; run the
+#       list again to go on.
 #
 #   ./ssnbler_sweep.sh report <kind>:<runs.log> [<kind>:<runs.log> ...]
 #       Joins the manifest with each name's last matching line across the logs
@@ -201,9 +203,9 @@ run_list() {
     [ "$n" = "$lines" ] || { echo "$name: $n lines, the manifest says $lines" | tee -a "$dir/sweep_skipped.log"; continue; }
     rc=0
     SSNBLER_EXPORT=0 SSNBLER_AREA=$area ./ssnbler_check.sh "$cap" "$name" "$wscode" "$grp" "$outlets" < /dev/null || rc=$?
-    # 2: another run holds the lock, or the arguments are wrong; going on would skip the rest
+    # 2: another run holds the lock (or it cannot be taken), or the arguments are wrong; going on would skip the rest
     [ "$rc" -ne 2 ] || die "$name: ssnbler_check.sh exited 2; stopping"
-    case $rc in 129 | 130 | 143) die "stopped by a signal" ;; esac
+    case $rc in 129 | 130 | 131 | 143) die "stopped by a signal" ;; esac
   done
 }
 
