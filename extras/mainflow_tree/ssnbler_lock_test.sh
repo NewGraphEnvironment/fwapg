@@ -6,7 +6,7 @@ set -euo pipefail
 #
 #   ./ssnbler_lock_test.sh
 #
-# Runs copies of the scripts in two temporary "checkouts", with HOME a temporary
+# Runs copies of the scripts in temporary "checkouts", with HOME a temporary
 # directory and stand-ins for Rscript, psql, ogr2ogr and ogrinfo, so it needs no
 # database, R or SSNbler, and never touches this machine's own lock. It starts and
 # kills real processes and takes a few minutes. Needs perl. Exits 1 when a case
@@ -73,7 +73,7 @@ printf '#!/bin/bash\nexit 127\n' > "$T/noperl/perl"
 chmod +x "$T"/bin/* "$T/noperl/perl"
 export PATH=$T/bin:$PATH
 
-for c in a b slow; do
+for c in a b slow late; do
   mkdir -p "$T/$c/ssn/data" "$T/$c/data/ssnbler"
   cp "$src"/ssnbler_{check,lock,sweep}.sh "$T/$c/"
   cp "$src"/ssn/*.sh "$T/$c/ssn/"
@@ -82,6 +82,10 @@ done
 # "slow" pauses for 1 s just before the holder's pid is written
 perl -pi -e 's/^(\s*)(\(?echo "\$\$ .*> "\$lock_file")/$1sleep 1; $2/' "$T/slow/ssnbler_lock.sh"
 [ "$(grep -c 'sleep 1; (*echo "\$\$ ' "$T/slow/ssnbler_lock.sh")" -eq 1 ] || { echo "no pid write found to slow down" >&2; exit 1; }
+
+# "late" pauses for 2 s between starting R and noting its pid
+perl -pi -e 's/^pid=\$!$/sleep 2; pid=\$!/' "$T/late/ssnbler_check.sh"
+[ "$(grep -c '^sleep 2; pid=' "$T/late/ssnbler_check.sh")" -eq 1 ] || { echo "no pid=\$! found to slow down" >&2; exit 1; }
 
 # --- helpers ---------------------------------------------------------------------
 ok() { # <name> <condition as a command...>
@@ -131,8 +135,9 @@ finish() {
   rc=0
   if within 40 gone "$1"; then wait "$1" 2> /dev/null || rc=$?; else rc=timeout; fi
 }
-# no process of the last case left, and no lock. The outputs go too: what a script
-# killed with -9 was running can still write to them after the next case has started.
+# stops the runs and stand-ins of the last case and removes its locks. The outputs
+# go too: what a script killed with -9 was running can still write to them after the
+# next case has started.
 reset() {
   local p
   rm -f "$STUB/hold" "$STUB/slow_rm"
@@ -322,6 +327,20 @@ for what in check build; do
   done
 done
 
+# a signal between starting R and noting its pid
+for s in HUP:129 INT:130 QUIT:131 TERM:143; do
+  touch "$STUB/hold"
+  check late "$T/one.out" n1
+  within 15 started_is 1 || true
+  r=$(r_pid)
+  kill "-${s%:*}" "$job" 2> /dev/null || true
+  finish "$job"
+  is "check, ${s%:*} before R's pid is noted: exit" "$rc" "${s#*:}"
+  ok "check, ${s%:*} before R's pid is noted: R is stopped" gone "$r"
+  ok "check, ${s%:*} before R's pid is noted: the lock is free" lock_free
+  reset
+done
+
 # a second signal, once the handler is waiting for R to stop
 for s in HUP INT QUIT TERM; do
   touch "$STUB/hold"
@@ -357,7 +376,7 @@ for s in HUP INT QUIT TERM; do
 done
 
 # a reader that has gone (true, a second before the script starts); the alarm
-# ends a run the lock should have refused
+# ends a run the lock should have refused. UNREAD_LANG sets the script's LANG.
 unread_script=./ssnbler_check.sh
 unread() { # <case name> <wanted exit> <SSNBLER_EXPORT> <arguments of $unread_script...>
   local name=$1 wanted=$2 export_run=$3
@@ -366,7 +385,8 @@ unread() { # <case name> <wanted exit> <SSNBLER_EXPORT> <arguments of $unread_sc
     cd "$T/a"
     sleep 1
     rc=0
-    SSNBLER_EXPORT=$export_run "$real_perl" -e 'setpgrp(0, 0); $SIG{PIPE} = "DEFAULT"; alarm 30; exec @ARGV' $unread_script "$@" 2>&1 || rc=$?
+    SSNBLER_EXPORT=$export_run "$real_perl" -e 'setpgrp(0, 0); $SIG{PIPE} = "DEFAULT"; alarm 30;
+      if ($ENV{UNREAD_LANG}) { $ENV{LANG} = $ENV{UNREAD_LANG}; delete $ENV{LC_ALL} } exec @ARGV' $unread_script "$@" 2>&1 || rc=$?
     echo "$rc" > "$T/rc"
   ) | true
   is "$unread_script, output closed, $name: exit" "$(cat "$T/rc")" "$wanted"
@@ -376,6 +396,7 @@ unread "a clean run" 0 0 4 n1 100
 ok "check, output closed, a clean run: its log line" grep -q ' exit=0 ' "$T/a/data/ssnbler/runs.log"
 ok "check, output closed, a clean run: the lock is free" lock_free
 reset
+UNREAD_LANG=xx_XX.UTF-8 unread "a locale the machine lacks" 0 0 4 n1 100
 unread "SSNBLER_EXPORT=only" 0 only 4 n1 100
 unread "a bad argument" 2 0 4
 /bin/rm -f "$T/a/data/ssnbler/runs.log"
@@ -400,6 +421,10 @@ DATABASE_URL="" unread "no DATABASE_URL" 2 0
 reset
 mkdir -p "$HOME/.cache/fwapg/ssnbler.lock"
 unread "the lock file cannot be opened" 2 0
+reset
+/bin/rm -f "$T/a/ssn/data/runs.log"
+unread "a run past the lock" 141 0
+ok "build, output closed, a run past the lock: its log line" grep -q "exit=141 " "$T/a/ssn/data/runs.log"
 reset
 
 # the sweep stops when its check was signalled, and goes on after a plain failure

@@ -99,9 +99,9 @@ before `stop_run` could fail the same way.
 
 ## Each fix undone alone (2026-12-22)
 
-15 changes to the fixed scripts, the whole test file run on each, on macOS
-(`/bin/bash` 3.2) and Linux (bash 5.2, aarch64 container). Unchanged, both give 131 of 131. Each change fails at least
-one case on both, but for the flush. How many fail varies by a case or two between runs for some of them.
+18 changes to the fixed scripts, the whole test file run on each, on macOS
+(`/bin/bash` 3.2) and Linux (bash 5.2, aarch64 container). Unchanged, both give 146 of 146, and so does macOS under
+bash 5.3. Each change fails at least one case on both, but for the two rows that name a shell. How many fail varies by a case or two between runs for some of them.
 
 | undone | what fails |
 |---|---|
@@ -119,6 +119,9 @@ one case on both, but for the flush. How many fail varies by a case or two betwe
 | `trap : PIPE` in the build | a refusal exits 141, not 2 |
 | the flush at the head of `stop_run` | macOS only: a finished run kills itself (137); bash 5 does not keep a failed write |
 | workers stopped after R has died | the worker lives on |
+| the job list as a second source of R's pid | a signal between starting R and noting its pid leaves R running with the lock free |
+| `LC_ALL=C` for `perl` | with a locale the machine lacks and the reader gone, exit 2 and R never started |
+| PIPE ignored first in the build's PIPE trap | bash 5.3 only (macOS): both outputs closed, exit 1 and no `runs.log` line |
 | 131 in the sweep | the sweep goes on to its second name |
 
 QUIT untrapped differs by shell: bash 3.2 dies without its EXIT handler, bash 5 ignores it and goes on when its child

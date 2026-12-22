@@ -19,3 +19,10 @@
 - Completed: 15 mutants on two platforms, each caught (one is specific to bash 3.2); Linux run; real SSNbler and Nechako
   runs; READMEs and headers.
 - Next: `/code-check branch`
+
+## Review, 2026-12-22
+
+- Rounds 1 to 3 of `/code-check branch`: 5, 3 and 6 findings, all fixed; round 2 found a defect in a round 1 fix, so
+  round 3 enumerated the 97 claims and 41 ways out. 146 cases; 18 changes undone on both platforms.
+- The real parallel run was repeated on the scripts as they stood after round 3: same result line, second start refused.
+- Next: round 4 over round 3's fixes

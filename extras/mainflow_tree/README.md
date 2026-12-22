@@ -287,7 +287,7 @@ hold more than a cap (in GB):
 
     ./ssnbler_check.sh 60 klum 400 KLUM 1      # <cap_gb> <name> <wscode|-> [group|-] [expected outlets]
 
-It writes `data/ssnbler/klum.gpkg`, `data/ssnbler/lsn_klum` and `data/ssnbler/klum.log`, appends a line
+It writes `data/ssnbler/klum.gpkg`, `data/ssnbler/lsn_klum` and `data/ssnbler/klum.log`, and once R has run appends a line
 with the exit status, R's own status, peak memory, minutes, lines, result and SSNbler build to
 `data/ssnbler/runs.log`. It exits 0 when clean, 1 on node errors, bad edge relationships or an unexpected
 outlet count, 2 on bad arguments, when another run holds the lock or when the lock cannot be taken, 3 when
@@ -299,8 +299,8 @@ The lock (`ssnbler_lock.sh`, shared with `ssn/ssn_build.sh`) is one file, `~/.ca
 checkout a run starts from, because several large networks in memory at once crashed a machine
 (NewGraphEnvironment/fwapg#2). It needs `perl`. The run, R and its workers all hold it, so a script killed with
 `kill -9` leaves nothing to clean up, and an R that outlives it keeps the next run out until it ends. The file stays
-there between runs and is not to be deleted during one. It does not reach another user's runs, or a container with a
-home of its own. `ssnbler_lock_test.sh` tests the lock and both scripts' exit handling with stand-ins for R and the
+there between runs and is not to be deleted during one. It does not reach another user's runs, a container with a home
+of its own, or `Rscript ssnbler_check.R` run by hand as above. `ssnbler_lock_test.sh` tests the lock and both scripts' exit handling with stand-ins for R and the
 database, in a few minutes.
 
 A wscode of `-` takes a whole watershed group, whatever watershed codes it holds (46 groups hold two or three

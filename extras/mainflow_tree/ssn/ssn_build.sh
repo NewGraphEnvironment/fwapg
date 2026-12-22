@@ -87,7 +87,9 @@ trap 'final=129; exit' HUP
 trap 'final=130; exit' INT
 trap 'final=131; exit' QUIT
 trap 'final=143; exit' TERM
-trap 'final=141; exit' PIPE
+# PIPE ignored first: bash 5.3 reports the failed write to stderr, and where that has
+# gone too, a second PIPE inside the trap would end the shell without the handler
+trap 'trap "" PIPE; final=141; exit' PIPE
 
 # a NULL result (a test over no rows) prints "name|" and fails too
 qa() {

@@ -22,7 +22,8 @@ set -euo pipefail
 # reports it; on Linux resident plus swapped, from /proc. At 46,340 lines or
 # more (or with SSNBLER_PARALLEL=1) SSNbler starts a PSOCK cluster: separate R processes, reparented away from R, found by
 # the worker log path ssnbler_check.R puts on their command lines. Each run
-# appends one line to data/ssnbler/runs.log. With SSNBLER_AREA=1 in the
+# that gets as far as R, and is not signalled, appends one line to
+# data/ssnbler/runs.log. With SSNBLER_AREA=1 in the
 # environment the export carries the tree's upstream area and ssnbler_check.R
 # goes on, after a clean topology check, to additive function values from it.
 # Exit status: 0 clean; 1 node errors,
@@ -37,9 +38,9 @@ set -euo pipefail
 # writes to a reader that has gone does not change the status; a tool that writes
 # to one (ogr2ogr or ogrinfo, with a warning) can die of it, and the run exits 5.
 
-# The exit status is $final: the EXIT trap exits with it, so a failure no line
-# here anticipated (set -e, set -u, a tool's own status) reads as 5, never as a
-# plausible 0 or 1.
+# The exit status is $final: the EXIT trap exits with it, so until R's result is in,
+# a failure no line here anticipated (set -e, set -u, a tool's own status) reads as
+# 5, never as a plausible 0 or 1.
 final=5
 trap 'exit "$final"' EXIT
 # A write to a reader that has gone fails instead of ending the script, bash's own
@@ -103,12 +104,15 @@ workers() {
 }
 # TERM to R and this run's workers, then KILL whatever is left after 10 s. pid is
 # empty once R has ended, and its workers can outlive it (R killed from outside).
+# It is empty too when a signal lands between starting R and pid=$!, where only the
+# shell's own job list has R.
 stop_run() {
   local i
   # bash 3.2 keeps the text of a write that failed (a reader that has gone, a full
   # disk) and puts it at the head of the next $( ), where kill would take a number
   # in it for a pid, and 0 for its whole process group; a write that works drops it
   echo > /dev/null
+  [ -n "$pid" ] || pid=$(jobs -p)
   set -- $pid $(workers)
   [ $# -gt 0 ] || return 0
   kill "$@" 2> /dev/null || true

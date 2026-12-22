@@ -10,15 +10,17 @@
 # removed: a second run could then lock a new one beside it.
 #
 # One file per HOME, whichever checkout a run starts from. Not covered: runs by
-# another user, in a container with its own HOME, or from a checkout older than
-# this file.
+# another user, in a container with its own HOME, from a checkout older than this
+# file, or of ssnbler_check.R or ssn/ssn_build.R by hand, without these scripts.
 
 lock_file=${HOME:-}/.cache/fwapg/ssnbler.lock
 lock_held=""
 
 # <LOCK_EX|LOCK_UN>: 0 done, 75 another process holds it, anything else an error
 lock_flock() {
-  perl -e 'use Fcntl ":flock"; use Errno "EWOULDBLOCK";
+  # LC_ALL: a locale the machine lacks makes perl warn, and a warning to a reader that
+  # has gone would end it
+  LC_ALL=C perl -e 'use Fcntl ":flock"; use Errno "EWOULDBLOCK";
     open(my $f, ">>&=", 9) or die "descriptor 9: $!\n";
     exit 0 if flock($f, $ARGV[0] eq "LOCK_UN" ? LOCK_UN : LOCK_EX | LOCK_NB);
     exit 75 if $! == EWOULDBLOCK;
