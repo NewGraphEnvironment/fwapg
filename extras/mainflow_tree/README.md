@@ -293,7 +293,7 @@ with the exit status, R's own status, peak memory, minutes, lines, result and SS
 outlet count, 2 on bad arguments, when another run holds the lock or when the lock cannot be taken, 3 when
 killed at the cap or by low system memory, 4 when memory could not be sampled, 5 when there is no result for any other reason (the export failed, the subset is empty, R failed or was killed from
 outside), 6 when the topology is clean and the area step failed, and 129, 130, 131 or 143 when the script itself
-is sent HUP, INT, QUIT or TERM (it then stops R and the workers and writes no `runs.log` line).
+is sent HUP, INT, QUIT or TERM (it then stops R and the workers, and writes no `runs.log` line unless it already had).
 
 The lock (`ssnbler_lock.sh`, shared with `ssn/ssn_build.sh`) is one file, `~/.cache/fwapg/ssnbler.lock`, whichever
 checkout a run starts from, because several large networks in memory at once crashed a machine

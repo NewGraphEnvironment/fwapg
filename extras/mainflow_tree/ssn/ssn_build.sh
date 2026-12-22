@@ -79,17 +79,24 @@ on_exit() {
   exit "$final"
 }
 
+# PIPE ignored first: bash 5.3 writes to stderr about a failed write or a step the
+# signal ended, and where the reader of stderr has gone, a PIPE inside the trap would
+# end the shell without the handler
+stopped() {
+  trap '' PIPE
+  final=$1
+  exit
+}
+
 # one SSNbler run at a time on this machine, shared with ../ssnbler_check.sh
 . ../ssnbler_lock.sh
 lock_take || exit 2
 trap 'on_exit' EXIT
-trap 'final=129; exit' HUP
-trap 'final=130; exit' INT
-trap 'final=131; exit' QUIT
-trap 'final=143; exit' TERM
-# PIPE ignored first: bash 5.3 reports the failed write to stderr, and where that has
-# gone too, a second PIPE inside the trap would end the shell without the handler
-trap 'trap "" PIPE; final=141; exit' PIPE
+trap 'stopped 129' HUP
+trap 'stopped 130' INT
+trap 'stopped 131' QUIT
+trap 'stopped 143' TERM
+trap 'stopped 141' PIPE
 
 # a NULL result (a test over no rows) prints "name|" and fails too
 qa() {

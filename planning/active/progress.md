@@ -25,4 +25,6 @@
 - Rounds 1 to 3 of `/code-check branch`: 5, 3 and 6 findings, all fixed; round 2 found a defect in a round 1 fix, so
   round 3 enumerated the 97 claims and 41 ways out. 146 cases; 18 changes undone on both platforms.
 - The real parallel run was repeated on the scripts as they stood after round 3: same result line, second start refused.
-- Next: round 4 over round 3's fixes
+- Round 4, over round 3's fixes: 4 findings, all fixed (one the PIPE fault of round 3 in the build's other signal
+  traps). 180 cases; 19 changes undone on both platforms.
+- Next: round 5 over round 4's fixes

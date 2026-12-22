@@ -99,8 +99,8 @@ before `stop_run` could fail the same way.
 
 ## Each fix undone alone (2026-12-22)
 
-18 changes to the fixed scripts, the whole test file run on each, on macOS
-(`/bin/bash` 3.2) and Linux (bash 5.2, aarch64 container). Unchanged, both give 146 of 146, and so does macOS under
+19 changes to the fixed scripts, the whole test file run on each, on macOS
+(`/bin/bash` 3.2) and Linux (bash 5.2, aarch64 container). Unchanged, both give 180 of 180, and so does macOS under
 bash 5.3. Each change fails at least one case on both, but for the two rows that name a shell. How many fail varies by a case or two between runs for some of them.
 
 | undone | what fails |
@@ -121,7 +121,8 @@ bash 5.3. Each change fails at least one case on both, but for the two rows that
 | workers stopped after R has died | the worker lives on |
 | the job list as a second source of R's pid | a signal between starting R and noting its pid leaves R running with the lock free |
 | `LC_ALL=C` for `perl` | with a locale the machine lacks and the reader gone, exit 2 and R never started |
-| PIPE ignored first in the build's PIPE trap | bash 5.3 only (macOS): both outputs closed, exit 1 and no `runs.log` line |
+| PIPE ignored first in the build's signal traps | bash 5.3 only (macOS): both outputs closed, no `runs.log` line, `nechako.ssn` stays |
+| `\|\| true` after the check's summary | a `date` that fails after R: no `runs.log` line |
 | 131 in the sweep | the sweep goes on to its second name |
 
 QUIT untrapped differs by shell: bash 3.2 dies without its EXIT handler, bash 5 ignores it and goes on when its child

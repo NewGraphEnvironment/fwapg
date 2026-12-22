@@ -34,9 +34,11 @@ set -euo pipefail
 # 5 no result (the export failed, the subset is empty, R failed, or anything else
 # went wrong); 6 the topology is clean and the area step failed; 129, 130, 131 or
 # 143 when the script itself got HUP, INT, QUIT or TERM: it then stops R and the
-# workers, frees the lock and writes no runs.log line. What the script itself
-# writes to a reader that has gone does not change the status; a tool that writes
-# to one (ogr2ogr or ogrinfo, with a warning) can die of it, and the run exits 5.
+# workers, frees the lock and writes no runs.log line, unless it already had. What
+# the script itself writes to a reader that has gone does not change the status; a
+# tool that writes to one (ogr2ogr or ogrinfo, with a warning) can die of it, and
+# the run exits 5. Bash 5 can die of it too, before the first line here, warning of
+# an LC_ALL the machine lacks (141).
 
 # The exit status is $final: the EXIT trap exits with it, so until R's result is in,
 # a failure no line here anticipated (set -e, set -u, a tool's own status) reads as
@@ -104,8 +106,8 @@ workers() {
 }
 # TERM to R and this run's workers, then KILL whatever is left after 10 s. pid is
 # empty once R has ended, and its workers can outlive it (R killed from outside).
-# It is empty too when a signal lands between starting R and pid=$!, where only the
-# shell's own job list has R.
+# It is empty too when a signal lands between starting R and pid=$!; the shell's own
+# job list has R by then.
 stop_run() {
   local i
   # bash 3.2 keeps the text of a write that failed (a reader that has gone, a full
@@ -289,8 +291,9 @@ result=$(grep -o 'node errors: [0-9]*  outlets: [0-9]*' "$log" || true)
 build=$(grep -o '^ssnbler: .*[^ ]' "$log" | head -1 | tr -d '\n' || true)
 rels=$(grep -o 'relationships: [0-9]*  expected: [0-9]*  edges into two: [0-9]*' "$log" || true)
 area=$(grep -o '^area: .*[^ ]' "$log" | head -1 | tr -d '\n' || true)
-# the time in UTC, so lines from machines in different zones sort together
-summary="$(date -u '+%F %TZ') $name wscode=$wscode group=$group path=${path:-?} expected=${outlets:--} area_step=$SSNBLER_AREA gpkg_md5=$gpkg_md5 exit=$final r_exit=$r_rc peak_gb=$(awk -v k="$peak" 'BEGIN { printf "%.1f", k / 1048576 }') minutes=$((($(date +%s) - start + 59) / 60)) ${lines:-lines: ?} ${result:-node errors: ?} ${rels:-relationships: ?} ${area:-area: not run} ${build:-ssnbler: ?}"
+# "|| true": a tool that fails in here spoils its own field, not the whole line.
+# The time in UTC, so lines from machines in different zones sort together
+summary="$(date -u '+%F %TZ') $name wscode=$wscode group=$group path=${path:-?} expected=${outlets:--} area_step=$SSNBLER_AREA gpkg_md5=$gpkg_md5 exit=$final r_exit=$r_rc peak_gb=$(awk -v k="$peak" 'BEGIN { printf "%.1f", k / 1048576 }') minutes=$((($(date +%s) - start + 59) / 60)) ${lines:-lines: ?} ${result:-node errors: ?} ${rels:-relationships: ?} ${area:-area: not run} ${build:-ssnbler: ?}" || true
 # the log first, so a closed stdout cannot lose the line
 echo "$summary" >> "$dir/runs.log" || echo "could not append to $dir/runs.log" >&2 || true
 echo "$summary" || true

@@ -45,9 +45,9 @@ if [ -n "${STUB_CRASH:-}" ]; then
   sleep 1
   kill -9 $$
 fi
+case $1 in ssn_build.R) mkdir -p "$5" ;; esac
 echo $$ >> "$STUB/started"
 while [ -e "$STUB/hold" ]; do sleep 0.2; done
-case $1 in ssn_build.R) mkdir -p "$5" ;; esac
 printf 'lines: 5\npath: serial\nnode errors: 0  outlets: 1\nssnbler: stub\nresult: ok\n'
 STUB_END
 cat > "$T/bin/psql" <<'STUB_END'
@@ -425,6 +425,46 @@ reset
 /bin/rm -f "$T/a/ssn/data/runs.log"
 unread "a run past the lock" 141 0
 ok "build, output closed, a run past the lock: its log line" grep -q "exit=141 " "$T/a/ssn/data/runs.log"
+reset
+
+# a signal to the group while R runs, once the reader of both outputs has gone
+mkfifo "$T/fifo"
+for what in check build; do
+  for s in HUP:129 INT:130 QUIT:131 TERM:143; do
+    touch "$STUB/hold"
+    /bin/rm -f "$T/a/ssn/data/runs.log"
+    cat "$T/fifo" > /dev/null &
+    reader=$!
+    run $what a "$T/fifo"
+    within 15 started_is 1 || true
+    kill -9 "$reader" 2> /dev/null || true
+    wait "$reader" 2> /dev/null || true
+    r=$(r_pid)
+    kill "-${s%:*}" "-$job" 2> /dev/null || true
+    finish "$job"
+    want=${s#*:}
+    # bash reports the step TERM ended, that write raises PIPE, and PIPE (13) is
+    # handled before TERM (15): the build exits 141, the status for a reader that has gone
+    [ "$what $s $rc" != "build TERM:143 141" ] || want=141
+    is "$what, output closed, ${s%:*} to its group: exit" "$rc" "$want"
+    ok "$what, output closed, ${s%:*} to its group: R is stopped" within 3 gone "$r"
+    [ $what = check ] || ok "$what, output closed, ${s%:*} to its group: its log line" grep -q "exit=$want " "$T/a/ssn/data/runs.log"
+    [ $what = check ] || ok "$what, output closed, ${s%:*} to its group: nechako.ssn is removed" test ! -e "$T/a/ssn/data/nechako.ssn"
+    ok "$what, output closed, ${s%:*} to its group: the lock is free" lock_free
+    reset
+  done
+done
+
+# a tool that fails once R's result is in: the line is still written (the check asks
+# date for the time three times: the start, then twice for the line)
+printf '#!/bin/bash\n[ ! -e "$STUB/started" ] || exit 1\nexec /bin/date "$@"\n' > "$T/bin/date"
+chmod +x "$T/bin/date"
+/bin/rm -f "$T/a/data/ssnbler/runs.log"
+check a "$T/one.out" n1
+finish "$job"
+is "check, date fails after R: exit" "$rc" 0
+ok "check, date fails after R: its log line" grep -q ' exit=0 ' "$T/a/data/ssnbler/runs.log"
+/bin/rm -f "$T/bin/date"
 reset
 
 # the sweep stops when its check was signalled, and goes on after a plain failure
