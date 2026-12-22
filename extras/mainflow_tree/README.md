@@ -282,18 +282,26 @@ an outlet count other than the third argument when one is given:
        WHERE s.wscode_ltree <@ '400' AND s.watershed_group_code = 'KLUM'"
     Rscript ssnbler_check.R data/klum.gpkg data/lsn_klum 1
 
-`ssnbler_check.sh` does both, one run at a time, and kills the run when R and its workers together hold more
-than a cap (in GB):
+`ssnbler_check.sh` does both, one run at a time on a machine, and kills the run when R and its workers together
+hold more than a cap (in GB):
 
     ./ssnbler_check.sh 60 klum 400 KLUM 1      # <cap_gb> <name> <wscode|-> [group|-] [expected outlets]
 
 It writes `data/ssnbler/klum.gpkg`, `data/ssnbler/lsn_klum` and `data/ssnbler/klum.log`, appends a line
 with the exit status, R's own status, peak memory, minutes, lines, result and SSNbler build to
 `data/ssnbler/runs.log`. It exits 0 when clean, 1 on node errors, bad edge relationships or an unexpected
-outlet count, 2 on bad arguments or when another run
-holds the lock, 3 when killed at the cap or by low system memory, 4 when memory could not be sampled, 5 when
-there is no result for any other reason (the export failed, the subset is empty, R failed or was killed from
-outside), 6 when the topology is clean and the area step failed, and 129, 130 or 143 when the script itself is sent HUP, INT or TERM.
+outlet count, 2 on bad arguments, when another run holds the lock or when the lock cannot be taken, 3 when
+killed at the cap or by low system memory, 4 when memory could not be sampled, 5 when there is no result for any other reason (the export failed, the subset is empty, R failed or was killed from
+outside), 6 when the topology is clean and the area step failed, and 129, 130, 131 or 143 when the script itself
+is sent HUP, INT, QUIT or TERM (it then stops R and the workers and writes no `runs.log` line).
+
+The lock (`ssnbler_lock.sh`, shared with `ssn/ssn_build.sh`) is one file, `~/.cache/fwapg/ssnbler.lock`, whichever
+checkout a run starts from, because several large networks in memory at once crashed a machine
+(NewGraphEnvironment/fwapg#2). It needs `perl`. The run, R and its workers all hold it, so a script killed with
+`kill -9` leaves nothing to clean up, and an R that outlives it keeps the next run out until it ends. The file stays
+there between runs and is not to be deleted during one. It does not reach another user's runs, or a container with a
+home of its own. `ssnbler_lock_test.sh` tests the lock and both scripts' exit handling with stand-ins for R and the
+database, in a few minutes.
 
 A wscode of `-` takes a whole watershed group, whatever watershed codes it holds (46 groups hold two or three
 top-level codes, coastal groups mostly). Three settings in the environment change how a run is made:
@@ -444,8 +452,9 @@ Linux) and the pinned fork, and refuses to start on any other SSNbler build. It 
 or line count is not the manifest's, skips a name whose estimated memory is over the cap (listing it in
 `data/ssnbler/sweep_skipped.log` for a larger machine, or for `SSNBLER_PARALLEL=1`), and skips a name whose last
 matching line in `runs.log` is exit 0, 1 or 6, so a list can be run again after an interruption and reruns only
-the rest. A line matches when it is on the fork and carries the manifest's GeoPackage md5 (`gpkg_md5=`),
-expected outlets and area flag (`area_step=`), so a line from another export or from a hand run never counts.
+the rest. The lock is free between two names, so a run started from any checkout can take it there; the sweep then
+stops, and running the list again goes on. A line matches when it is on the fork and carries the manifest's
+GeoPackage md5 (`gpkg_md5=`), expected outlets and area flag (`area_step=`), so a line from another export or from a hand run never counts.
 `runs.log` times are UTC, so lines from machines in different zones sort together. `SWEEP_GROUPS` and
 `SWEEP_BASINS` narrow an export to the subsets they name, whose rows then replace theirs in the manifest. The area step runs on every group, and on a basin only where `afv_edges` should take
 two hours or less (500, 700 and 800).

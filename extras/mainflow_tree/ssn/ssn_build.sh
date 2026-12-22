@@ -15,18 +15,19 @@ set -euo pipefail
 #
 # Exits 2, logging nothing, when DATABASE_URL is unset, another SSNbler run is
 # going anywhere on this machine (../ssnbler_lock.sh), or the lock cannot be taken.
-# Every other run appends one line to data/runs.log, from the EXIT
-# handler, with the stage it reached, and exits 0 when the SSN object is built and
-# every check passed, 1 when anything failed (a check, the server version, psql,
+# Every other run appends one line to data/runs.log, from the EXIT handler, with
+# the stage it reached, and exits 0 when the SSN object is built and every check
+# passed, 1 when anything failed (a check, the server version, psql,
 # ogr2ogr, R), 129, 130, 131 or 143 on HUP, INT, QUIT or TERM, and 1 or 141 when
 # a reader of its output has gone (a closed tee, head). Neither the status nor the
 # line says why a run stopped. Every run that logs a line and does not exit 0
 # removes nechako.ssn. A signal to the script alone waits for the step running
 # (R included) to end, so the lock is held until then. Not covered by any of this:
 # a kill -9 (no line, perhaps this run's nechako.ssn, and the lock held for as
-# long as the step running lives on), any other signal, a fault before the traps are armed, a signal in
-# the moment before the handler's first command, a runs.log that cannot be
-# written (the handler says so on stderr), and a nechako.ssn that cannot be removed.
+# long as the step running lives on), any other signal, a fault before the traps
+# are armed, a signal in the moment before the handler's first command, a runs.log
+# that cannot be written (the handler says so on stderr), and a nechako.ssn that
+# cannot be removed.
 
 name=nechako
 wscode=100.567134
@@ -54,8 +55,8 @@ on_exit() {
   # closed tee, head) stops the handler before its line and exit "$final"
   trap '' PIPE HUP INT QUIT TERM
   local summary r
-  # a command that fails in here (the release of the lock, the stderr fallback) must not
-  # end the handler before its line and exit "$final", as set -e would
+  # a command that fails in here (the lock's release, the stderr fallback) must
+  # not end the handler before its line and exit "$final", as set -e would
   set +e
   # bash 3.2 keeps the text of a stdout write that failed and puts it at the head
   # of the next $( ), here r and summary; a write to /dev/null empties it first

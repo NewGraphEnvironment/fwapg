@@ -97,6 +97,40 @@ itself, the test and the `timeout` above it. `stop_run` now begins with a write 
 `ssn_build.sh`'s handler already did. That also covers a full disk, where the "killed" line written to the log just
 before `stop_run` could fail the same way.
 
+## Each fix undone alone (2026-12-22)
+
+15 changes to the fixed scripts, the whole test file run on each, macOS (`/bin/bash` 3.2) and Linux (bash 5.2, aarch64
+container). Unchanged, both give 122 of 122.
+
+| undone | fails, macOS | fails, Linux |
+|---|---|---|
+| the lock call (always "taken") | every exclusion case (27) | the same 27 |
+| the lock per checkout | every exclusion case | the same |
+| `9>>` opened as `9>` | the holder is not named; the "is gone" message | the same |
+| the explicit unlock | a child left behind blocks the next run | the same |
+| unlock before `stop_run` | a run started while the handler waits gets in | the same |
+| unlock before the `nechako.ssn` removal | the same, for the build | the same |
+| the signals ignored in the check's handler | R lives on and the lock is held, after HUP, INT, QUIT or TERM; exit 0 | the same |
+| the check's QUIT trap | R lives on, the lock is held | exit 5, not 131 |
+| the build's QUIT trap | no log line | exit 1, not 131 |
+| PIPE ignored: summary, export-only, `die` | that case's exit is 141 | the same |
+| the flush at the head of `stop_run` | a finished run kills itself (137) | none: bash 5 does not keep a failed write |
+| workers stopped after R has died | the worker lives on | the same |
+| 131 in the sweep | the sweep goes on to its second name | the same |
+
+QUIT untrapped differs by shell: bash 3.2 dies without its EXIT handler, bash 5 ignores it and goes on when its child
+dies.
+
+## Real runs (2026-12-22, macOS, SSNbler 1c49549)
+
+- `ssnbler_check.sh` with `SSNBLER_EXPORT=0 SSNBLER_AREA=1 SSNBLER_PARALLEL=1 SSNBLER_CORES=3` on `canary_trib` (3,190
+  lines): exit 0, and the same lines, node errors, outlets, relationships and area line as the run of 2026-12-19. While it
+  ran, `lsof` on the lock file listed the script, R and all three workers. A second start from another copy exited 2,
+  naming the first one's pid and directory.
+- The same run with R killed by `kill -9` while three workers ran: exit 5, `r_exit=137`, no worker left, lock free.
+- `ssn_build.sh` on the local database: exit 0, the same line as 2026-12-04 (5,455 lines, 1 outlet, the same additive
+  function values) but for the SSNbler build. A check started beside it exited 2, naming it.
+
 ## Errors Encountered
 
 | Error | Resolution |
@@ -104,3 +138,5 @@ before `stop_run` could fail the same way.
 | the test run died of TERM with no case failing | the finding above; the case now runs in its own process group |
 | refusal messages never printed | `( ... >&2) 2> /dev/null` sends them to `/dev/null` too; stderr saved on descriptor 3 first |
 | "after a killed run" got 0 starts, wanted 1 | what the killed script was running (`sleep 3`, `top`) holds the lock until it ends; the case waits for that |
+| Linux: "its R gone: the next run gets the lock" failed | the killed script's `sleep 3` still held the lock; the case waits for it |
+| Linux: R lived on after QUIT to the build's group | the stand-in R was a bash 5 script, which ignores QUIT; it now dies on it, as R does |

@@ -13,3 +13,9 @@
   Unfixed scripts fail as the issue says (`findings.md`); 118 of 118 pass after the fix on macOS, `/bin/bash` 3.2.
 - Plan review folded in (`review-plan.md`): 9 findings, all taken.
 - Next: Phase 3 (mutations, Linux, real runs)
+
+## Phases 3 and 4, 2026-12-22
+
+- Completed: 15 mutants on two platforms, each caught (one is specific to bash 3.2); Linux run; real SSNbler and Nechako
+  runs; READMEs and headers.
+- Next: `/code-check branch`

@@ -32,6 +32,8 @@ case $1 in
   -e) echo 1c49549; exit ;;
   ssn_sites.R) echo station_number > "$2"; exit ;;
 esac
+# R dies on QUIT unless it was started with QUIT ignored; bash 5 would ignore it
+trap 'exit 131' QUIT
 [ -z "${STUB_STUBBORN:-}" ] || trap 'touch "$STUB/termed"' TERM
 if [ -n "${STUB_LEFTOVER:-}" ]; then
   sleep 30 > /dev/null 2>&1 &
@@ -105,7 +107,8 @@ within() {
 }
 started() { if [ -f "$STUB/started" ]; then wc -l < "$STUB/started" | tr -d ' '; else echo 0; fi; }
 started_is() { [ "$(started)" -ge "$1" ]; }
-r_pid() { tail -1 "$STUB/started"; }
+# "none" when no R started, which no kill takes for a process
+r_pid() { tail -1 "$STUB/started" 2> /dev/null || echo none; }
 # start a script as the leader of its own process group with the default signal
 # actions (a script started in the background would otherwise ignore INT and QUIT,
 # and bash cannot trap a signal that was ignored when it started): sets $job
@@ -146,6 +149,12 @@ lock_free() {
   [ "$rc" = 0 ] && ! grep -q 'taking over' "$T/free.out"
 }
 
+# no process holds the lock file. After a kill -9 what the script was running (a
+# sleep, top) holds it for a few seconds longer.
+unlocked() {
+  [ ! -e "$HOME/.cache/fwapg/ssnbler.lock" ] \
+    || "$real_perl" -MFcntl=:flock -e 'open(my $f, ">>", $ARGV[0]) or exit 1; exit !flock($f, LOCK_EX | LOCK_NB)' "$HOME/.cache/fwapg/ssnbler.lock"
+}
 # a run in checkout b, started now, is refused and starts no second R
 refused_now() { # <case name>
   check b "$T/two.out" n1
@@ -187,11 +196,7 @@ check slow "$T/out" n1
 within 15 started_is 1 || true
 kill -9 "$job" "$(r_pid)" 2> /dev/null || true
 within 5 gone "$job" || true
-# what the script was running (a sleep, top) holds the lock for a moment longer
-unlocked() {
-  "$real_perl" -MFcntl=:flock -e 'open(my $f, ">>", $ARGV[0]) or exit 1; exit !flock($f, LOCK_EX | LOCK_NB)' "$HOME/.cache/fwapg/ssnbler.lock"
-}
-[ ! -e "$HOME/.cache/fwapg/ssnbler.lock" ] || within 10 unlocked || true
+within 10 unlocked || true
 five_at_once "after a killed run"
 reset
 
@@ -226,13 +231,14 @@ for what in check build; do
   run $what a "$T/one.out"
   within 15 started_is 1 || true
   r=$(r_pid)
-  kill -9 "$job"
+  kill -9 "$job" 2> /dev/null || true
   within 5 gone "$job" || true
   ok "$what killed with -9: its R lives on" alive "$r"
   refused_now "$what killed with -9, its R alive"
   ok "$what killed with -9, its R alive: says the run is gone" grep -q "is gone, but something it started" "$T/two.out"
   rm -f "$STUB/hold"
   within 5 gone "$r" || true
+  within 10 unlocked || true
   ok "$what killed with -9, its R gone: the next run gets the lock" lock_free
   reset
 done
@@ -282,13 +288,15 @@ done
 for what in check build; do
   for s in HUP:129 INT:130 QUIT:131 TERM:143; do
     touch "$STUB/hold"
+    /bin/rm -f "$T/a/ssn/data/runs.log"
     run $what a "$T/one.out"
     within 15 started_is 1 || true
     r=$(r_pid)
-    kill "-${s%:*}" "-$job"
+    kill "-${s%:*}" "-$job" 2> /dev/null || true
     finish "$job"
     is "$what, ${s%:*} to its group: exit" "$rc" "${s#*:}"
     ok "$what, ${s%:*} to its group: R is stopped" within 3 gone "$r"
+    [ $what = check ] || ok "$what, ${s%:*} to its group: its log line" grep -q "exit=${s#*:} " "$T/a/ssn/data/runs.log"
     ok "$what, ${s%:*} to its group: the lock is free" lock_free
     reset
   done
@@ -301,9 +309,9 @@ for s in HUP INT QUIT TERM; do
   first=$job
   within 15 started_is 1 || true
   r=$(r_pid)
-  kill -TERM "$job"
+  kill -TERM "$job" 2> /dev/null || true
   within 15 test -e "$STUB/termed" || true
-  kill "-$s" "$job"
+  kill "-$s" "$job" 2> /dev/null || true
   [ "$s" != TERM ] || refused_now "check, while the handler waits for R to stop"
   finish "$first"
   is "check, $s inside the handler: exit" "$rc" 143
@@ -317,9 +325,9 @@ for s in HUP INT QUIT TERM; do
   build a "$T/one.out"
   first=$job
   within 15 started_is 1 || true
-  kill -TERM "-$job"
+  kill -TERM "-$job" 2> /dev/null || true
   within 15 test -e "$STUB/in_handler" || true
-  kill "-$s" "$job"
+  kill "-$s" "$job" 2> /dev/null || true
   [ "$s" != TERM ] || refused_now "build, while the handler removes nechako.ssn"
   finish "$first"
   is "build, $s inside the handler: exit" "$rc" 143

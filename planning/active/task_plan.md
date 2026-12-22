@@ -85,24 +85,24 @@ Nothing here needs an owner decision.
 
 ## Phase 3: Prove it
 
-- [ ] Mutation table in `findings.md`: undo each fix alone (the lock call, the explicit unlock, the signal ignore, the QUIT
+- [x] Mutation table in `findings.md`: undo each fix alone (the lock call, the explicit unlock, the signal ignore, the QUIT
       trap, the PIPE ignore, 131 in the sweep) and show its case fails
-- [ ] The same tests on Linux, in the `python:3.12-bookworm` container (it needs `perl` and `ps`)
-- [ ] One real run: `ssnbler_check.sh` with `SSNBLER_EXPORT=0 SSNBLER_PARALLEL=1` on a small group's existing GeoPackage and the pinned SSNbler
+- [x] The same tests on Linux, in a container (the GDAL Ubuntu image, which has `perl` and `ps` and is native here)
+- [x] One real run: `ssnbler_check.sh` with `SSNBLER_EXPORT=0 SSNBLER_PARALLEL=1` on a small group's existing GeoPackage and the pinned SSNbler
       fork, same result line as before; `lsof` shows R and its
       workers on the lock file; a second start from a copy of the scripts is refused, naming the holder
-- [ ] One real `ssn_build.sh` run, if the local database holds the tree and area (it rewrites its two `fwapg.mainflow_tree_ssn_*`
+- [x] One real `ssn_build.sh` run, if the local database holds the tree and area (it rewrites its two `fwapg.mainflow_tree_ssn_*`
       tables); if it does not, say so in the PR
 
 ## Phase 4: Documentation
 
-- [ ] `extras/mainflow_tree/README.md` (exit statuses, one run at a time per machine, needs `perl`, how to run the tests) and
+- [x] `extras/mainflow_tree/README.md` (exit statuses, one run at a time per machine, needs `perl`, how to run the tests) and
       `extras/mainflow_tree/ssn/README.md` (the shared lock)
-- [ ] Re-read every changed header claim against a measured case
+- [x] Re-read every changed header claim against a measured case
 
 ## Validation
 
-- [ ] `ssnbler_lock_test.sh` passes on macOS and Linux
+- [x] `ssnbler_lock_test.sh` passes on macOS and Linux
 - [ ] `/code-check branch` clean, three rounds at least
 - [ ] PWF checkboxes match landed work
 - [ ] `/planning-archive`, then `/gh-pr-push` with `--base newgraph`; #63 is closed by hand after the merge, with a comment
