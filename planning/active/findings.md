@@ -14,3 +14,93 @@ Both scripts carry the same lock block, so a fix belongs in both at once: for ex
 
 Found while reviewing #62; not blocking it.
 
+
+## The scripts before the fix (2026-12-22, macOS, `/bin/bash` 3.2)
+
+`ssnbler_lock_test.sh` run against copies of the unfixed scripts. Every fault in the issue shows, the two in
+`ssnbler_check.sh` that had not been measured included:
+
+- A signal inside the handler: R lives on, the lock is left, and the exit status is 0 for HUP, INT or TERM after a TERM
+  (131 for QUIT).
+- QUIT to the group: R lives on (it ignores QUIT, as bash starts background commands that way) and the lock is left.
+
+The run stopped at its time limit after the last line below, in a case that has had a time limit of its own since; the
+sweep case failed in the run before (on 131 the sweep went on to its second name).
+
+```
+FAIL  nobody holds it: one of five starts gets the lock: got 5, wanted 1
+FAIL  nobody holds it: the other four exit 2: got 0, wanted 4
+FAIL  after a killed run: one of five starts gets the lock: got 5, wanted 1
+FAIL  after a killed run: the other four exit 2: got 0, wanted 4
+FAIL  check in checkout b, while check runs in a: no second R: got 2, wanted 1
+FAIL  check in checkout b, while check runs in a: exit: got 0, wanted 2
+FAIL  check in checkout b, while check runs in a: names the holder
+FAIL  build in checkout b, while build runs in a: no second R: got 2, wanted 1
+FAIL  build in checkout b, while build runs in a: exit: got 0, wanted 2
+FAIL  build in checkout b, while build runs in a: names the holder
+FAIL  check killed with -9, its R alive: no second R: got 2, wanted 1
+FAIL  check killed with -9, its R alive: the second run's exit: got still running, wanted 2
+FAIL  check killed with -9, its R alive: says the run is gone
+FAIL  check killed with -9, its R gone: the next run gets the lock
+FAIL  build killed with -9, its R alive: no second R: got 2, wanted 1
+FAIL  build killed with -9, its R alive: the second run's exit: got still running, wanted 2
+FAIL  build killed with -9, its R alive: says the run is gone
+FAIL  build killed with -9, its R gone: the next run gets the lock
+FAIL  check, R dies and leaves a worker: the worker is stopped
+FAIL  check without perl: exit: got 0, wanted 2
+FAIL  check without perl: no R: got 1, wanted 0
+FAIL  check without perl: says so, not that a run is going
+FAIL  build without perl: exit: got 0, wanted 2
+FAIL  build without perl: no R: got 1, wanted 0
+FAIL  build without perl: says so, not that a run is going
+FAIL  check, HOME unset: exit: got 0, wanted 2
+FAIL  check, HOME unset: no R: got 1, wanted 0
+FAIL  check, HOME unset: says so
+FAIL  check, HOME blocked: exit: got 0, wanted 2
+FAIL  check, HOME blocked: no R: got 1, wanted 0
+FAIL  check, HOME blocked: says so
+FAIL  build, HOME unset: exit: got 0, wanted 2
+FAIL  build, HOME unset: no R: got 1, wanted 0
+FAIL  build, HOME unset: says so
+FAIL  build, HOME blocked: exit: got 0, wanted 2
+FAIL  build, HOME blocked: no R: got 1, wanted 0
+FAIL  build, HOME blocked: says so
+FAIL  check, QUIT to its group: R is stopped
+FAIL  check, QUIT to its group: the lock is free
+FAIL  check, HUP inside the handler: exit: got 0, wanted 143
+FAIL  check, HUP inside the handler: R is stopped
+FAIL  check, HUP inside the handler: the lock is free
+FAIL  check, INT inside the handler: exit: got 0, wanted 143
+FAIL  check, INT inside the handler: R is stopped
+FAIL  check, INT inside the handler: the lock is free
+FAIL  check, QUIT inside the handler: exit: got 131, wanted 143
+FAIL  check, QUIT inside the handler: R is stopped
+FAIL  check, QUIT inside the handler: the lock is free
+FAIL  check, while the handler waits for R to stop: no second R: got 2, wanted 1
+FAIL  check, while the handler waits for R to stop: the second run's exit: got still running, wanted 2
+FAIL  check, TERM inside the handler: exit: got 0, wanted 143
+FAIL  check, TERM inside the handler: R is stopped
+FAIL  check, TERM inside the handler: the lock is free
+FAIL  build, while the handler removes nechako.ssn: no second R: got 2, wanted 1
+FAIL  build, while the handler removes nechako.ssn: the second run's exit: got still running, wanted 2
+FAIL  check, output closed, a clean run: exit: got 141, wanted 0
+FAIL  check, output closed, SSNBLER_EXPORT=only: exit: got 141, wanted 0
+FAIL  check, output closed, a bad argument: exit: got 141, wanted 2
+```
+
+## bash 3.2 puts a failed write into the next `$( )`, and `stop_run` hands that to `kill`
+
+Found by the closed-output case while fixing. With PIPE ignored, the last `echo "$summary"` fails when the reader has
+gone, bash 3.2 keeps its text, and the handler's `$(workers)` then starts with the whole summary line:
+`kill 2026-12-22 ... node errors: 0 outlets: 1 ...`. The `0` is the caller's process group, so the script sent TERM to
+itself, the test and the `timeout` above it. `stop_run` now begins with a write that works, which drops the text, as
+`ssn_build.sh`'s handler already did. That also covers a full disk, where the "killed" line written to the log just
+before `stop_run` could fail the same way.
+
+## Errors Encountered
+
+| Error | Resolution |
+|-------|------------|
+| the test run died of TERM with no case failing | the finding above; the case now runs in its own process group |
+| refusal messages never printed | `( ... >&2) 2> /dev/null` sends them to `/dev/null` too; stderr saved on descriptor 3 first |
+| "after a killed run" got 0 starts, wanted 1 | what the killed script was running (`sleep 3`, `top`) holds the lock until it ends; the case waits for that |

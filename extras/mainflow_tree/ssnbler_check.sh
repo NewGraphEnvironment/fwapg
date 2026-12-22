@@ -27,20 +27,24 @@ set -euo pipefail
 # goes on, after a clean topology check, to additive function values from it.
 # Exit status: 0 clean; 1 node errors,
 # edge relationships that split or miss edges, or an outlet count other than
-# expected; 2 bad arguments or a run already going;
+# expected; 2 bad arguments, a run already going anywhere on this machine
+# (ssnbler_lock.sh), or a lock that cannot be taken;
 # 3 killed at the cap or by low system memory; 4 the memory could not be sampled;
 # 5 no result (the export failed, the subset is empty, R failed, or anything else
-# went wrong); 6 the topology is clean and the area step failed; 129, 130 or 143
-# when the script itself got HUP, INT or TERM.
+# went wrong); 6 the topology is clean and the area step failed; 129, 130, 131 or
+# 143 when the script itself got HUP, INT, QUIT or TERM: it then stops R and the
+# workers, frees the lock and writes no runs.log line. A reader of its output that
+# has gone does not change the status.
 
-# The exit status is $final and nothing else: the EXIT trap always exits with it,
-# so a failure no line here anticipated (set -e, set -u, a tool's own status)
-# reads as 5, never as a plausible 0 or 1.
+# The exit status is $final: the EXIT trap exits with it, so a failure no line
+# here anticipated (set -e, set -u, a tool's own status) reads as 5, never as a
+# plausible 0 or 1.
 final=5
 trap 'exit "$final"' EXIT
 die() {
-  echo "$2" >&2
   final=$1
+  trap '' PIPE
+  echo "$2" >&2 || true
   exit
 }
 
@@ -78,22 +82,14 @@ log=$dir/$name.log
 # (passed to awk through the environment, so awk's own command line cannot match it)
 export WORKER_TAG="OUT=$(pwd -P)/$dir/lsn_$name.workers.log"
 
-# one run at a time: three large networks in memory at once crashed the machine in
-# fwapg#2. A lock left by a run that no longer exists (a crash) is taken over.
-# An export alone (SSNBLER_EXPORT=only) builds no network and takes no lock, so
-# the sweep's export can run beside a check.
-lock=$dir/.lock
-lock_taken=""
+# one run at a time on this machine, shared with ssn/ssn_build.sh. An export alone
+# (SSNBLER_EXPORT=only) builds no network and takes no lock, so the sweep's export
+# can run beside a check.
+. ./ssnbler_lock.sh
 if [ "$export_run" != only ]; then
-  if ! mkdir "$lock" 2> /dev/null; then
-    holder=$(cat "$lock/pid" 2> /dev/null || true)
-    if [ -n "$holder" ] && kill -0 "$holder" 2> /dev/null; then
-      die 2 "ssnbler_check.sh is already running (pid $holder)"
-    fi
-    echo "taking over the lock of a run that is gone (pid ${holder:-unknown})" >&2
-  fi
-  echo $$ > "$lock/pid"
-  lock_taken=1
+  final=2
+  lock_take || exit
+  final=5
 fi
 
 pid=""
@@ -101,25 +97,36 @@ pid=""
 workers() {
   ps -Ao pid=,command= | awk 'index($0, ENVIRON["WORKER_TAG"]) { print $1 }'
 }
-# TERM to R and this run's workers, then KILL whatever is left after 10 s
+# TERM to R and this run's workers, then KILL whatever is left after 10 s. pid is
+# empty once R has ended, and its workers can outlive it (R killed from outside).
 stop_run() {
   local i
-  [ -n "$pid" ] || return 0
-  kill "$pid" $(workers) 2> /dev/null || true
+  # bash 3.2 keeps the text of a write that failed (a reader that has gone, a full
+  # disk) and puts it at the head of the next $( ), where kill would take a number
+  # in it for a pid, and 0 for its whole process group; a write that works drops it
+  echo > /dev/null
+  set -- $pid $(workers)
+  [ $# -gt 0 ] || return 0
+  kill "$@" 2> /dev/null || true
   for i in 1 2 3 4 5 6 7 8 9 10; do
-    kill -0 "$pid" 2> /dev/null || [ -n "$(workers)" ] || return 0
+    { [ -n "$pid" ] && kill -0 "$pid" 2> /dev/null; } || [ -n "$(workers)" ] || return 0
     sleep 1
   done
-  kill -9 "$pid" $(workers) 2> /dev/null || true
+  kill -9 $pid $(workers) 2> /dev/null || true
 }
+# the lock last, so the next run starts with this one's memory free. Without the
+# lock there is nothing to stop: a worker found then is another run's of this name.
 cleanup() {
+  [ -n "$lock_held" ] || return 0
   stop_run
-  [ -z "$lock_taken" ] || rm -rf "$lock"
+  lock_release
 }
-# "|| true": a failure inside the trap must not replace $final
-trap 'cleanup || true; exit "$final"' EXIT
+# the signals ignored first, so a second one cannot end the handler before R is
+# stopped; "|| true": a failure inside the trap must not replace $final
+trap 'trap "" PIPE HUP INT QUIT TERM; cleanup || true; exit "$final"' EXIT
 trap 'final=129; exit' HUP
 trap 'final=130; exit' INT
+trap 'final=131; exit' QUIT
 trap 'final=143; exit' TERM
 
 if [ "$export_run" != 0 ]; then
@@ -145,8 +152,9 @@ n=$(ogrinfo -ro -q -sql "SELECT count(*) AS n FROM streams" "$dir/$name.gpkg" | 
   || die 5 "cannot count the segments in $dir/$name.gpkg"
 [ "${n:-0}" -gt 0 ] || die 5 "no tree segments for $name"
 if [ "$export_run" = only ]; then
-  echo "exported $n segments to $dir/$name.gpkg"
   final=0
+  trap '' PIPE
+  echo "exported $n segments to $dir/$name.gpkg" || true
   exit
 fi
 # the md5 of the file this run reads goes into runs.log, so a line can be matched
@@ -278,5 +286,6 @@ area=$(grep -o '^area: .*[^ ]' "$log" | head -1 | tr -d '\n' || true)
 summary="$(date -u '+%F %TZ') $name wscode=$wscode group=$group path=${path:-?} expected=${outlets:--} area_step=$SSNBLER_AREA gpkg_md5=$gpkg_md5 exit=$final r_exit=$r_rc peak_gb=$(awk -v k="$peak" 'BEGIN { printf "%.1f", k / 1048576 }') minutes=$((($(date +%s) - start + 59) / 60)) ${lines:-lines: ?} ${result:-node errors: ?} ${rels:-relationships: ?} ${area:-area: not run} ${build:-ssnbler: ?}"
 # the log first, so a closed stdout cannot lose the line
 echo "$summary" >> "$dir/runs.log" || echo "could not append to $dir/runs.log" >&2
+trap '' PIPE
 echo "$summary" || true
 exit

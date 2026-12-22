@@ -46,40 +46,51 @@ Mechanism, decided in the plan (Claude, 2026-12-22):
 
 Nothing here needs an owner decision.
 
+## Changed by the Plan review (`review-plan.md`)
+
+- The handler stops this run's workers even when R has already died, before it frees the lock.
+- Export-only and refused runs keep their status when the reader has gone, as a finished run does.
+- A refusal after a `kill -9` says that the run is gone and something it started holds the lock.
+- Cases added: the lock is still held while the handler works; no `HOME`; a lock file that cannot be opened.
+- The real run takes the parallel path, to show with `lsof` that real R and its workers hold the lock, and the refused
+  second start comes from a copy of the new scripts (the other checkout has the old ones).
+- The sweep's header and README say that a run from any checkout can now stop a sweep between two names.
+
 ## Phase 1: Tests that show the faults
 
-- [ ] Add `extras/mainflow_tree/ssnbler_lock_test.sh`, in the style of `extras/pcic_crosswalk/review_test.sh`: copies the
+- [x] Add `extras/mainflow_tree/ssnbler_lock_test.sh`, in the style of `extras/pcic_crosswalk/review_test.sh`: copies the
       scripts into two temporary "checkouts", sets `HOME` to a temporary directory, puts stub `Rscript`, `ogrinfo`,
       `ogr2ogr` and `psql` first on `PATH`; no database, no SSNbler
-- [ ] Lock cases: simultaneous starts with a pause injected before the pid write (exactly one runs, the rest exit 2); two
+- [x] Lock cases: simultaneous starts with a pause injected before the pid write (exactly one runs, the rest exit 2); two
       checkouts exclude each other; check and build exclude each other, both ways; after `kill -9` of the script a new
       run is refused while the stub R lives and runs once it is gone; a leftover child does not block the next run; no
       `perl` gives its own message and exit 2; `SSNBLER_EXPORT=only` still runs beside a held lock
-- [ ] Exit cases for both scripts: HUP, INT, QUIT, TERM give 129, 130, 131, 143, with R stopped and the lock free; a second
+- [x] Exit cases for both scripts: HUP, INT, QUIT, TERM give 129, 130, 131, 143, with R stopped and the lock free; a second
       signal while `stop_run` waits on an R that ignores TERM keeps the first status and still kills R; a closed stdout
       gives `$final`; the sweep stops on 131
-- [ ] Run it against the scripts as they are; record in `findings.md` which cases fail, including the two the issue says
+- [x] Run it against the scripts as they are; record in `findings.md` which cases fail, including the two the issue says
       were not measured in `ssnbler_check.sh`
 
 ## Phase 2: The shared lock and the handlers
 
-- [ ] Add `extras/mainflow_tree/ssnbler_lock.sh`, sourced by both: `lock_take` (0 taken, 1 held, 2 cannot; writes pid, script
+- [x] Add `extras/mainflow_tree/ssnbler_lock.sh`, sourced by both: `lock_take` (0 taken, 1 held, 2 cannot; writes pid, script
       and checkout for the message) and `lock_release`
-- [ ] `ssnbler_check.sh`: use it in place of lines 81-97; start the EXIT trap with `trap '' PIPE HUP INT QUIT TERM`; add
+- [x] `ssnbler_check.sh`: use it in place of lines 81-97; start the EXIT trap with `trap '' PIPE HUP INT QUIT TERM`; add
       `trap 'final=131; exit' QUIT`; ignore PIPE before the last `echo`; correct the header (131, machine-wide lock, no
       line on a signal)
-- [ ] `ssn_build.sh`: use it in place of lines 77-90; `lock_release` where the handler removes the lock, still after the
+- [x] `ssn_build.sh`: use it in place of lines 77-90; `lock_release` where the handler removes the lock, still after the
       `nechako.ssn` removal; correct the header (`kill -9` no longer leaves a lock to take over)
-- [ ] `ssnbler_sweep.sh`: stop on 131
-- [ ] All Phase 1 cases pass under `/bin/bash` 3.2
+- [x] `ssnbler_sweep.sh`: stop on 131
+- [x] All Phase 1 cases pass under `/bin/bash` 3.2
 
 ## Phase 3: Prove it
 
 - [ ] Mutation table in `findings.md`: undo each fix alone (the lock call, the explicit unlock, the signal ignore, the QUIT
       trap, the PIPE ignore, 131 in the sweep) and show its case fails
 - [ ] The same tests on Linux, in the `python:3.12-bookworm` container (it needs `perl` and `ps`)
-- [ ] One real run: `ssnbler_check.sh` with `SSNBLER_EXPORT=0` on a small group's existing GeoPackage and the pinned SSNbler
-      fork, same result line as before; a second start from the other checkout's path is refused while it runs
+- [ ] One real run: `ssnbler_check.sh` with `SSNBLER_EXPORT=0 SSNBLER_PARALLEL=1` on a small group's existing GeoPackage and the pinned SSNbler
+      fork, same result line as before; `lsof` shows R and its
+      workers on the lock file; a second start from a copy of the scripts is refused, naming the holder
 - [ ] One real `ssn_build.sh` run, if the local database holds the tree and area (it rewrites its two `fwapg.mainflow_tree_ssn_*`
       tables); if it does not, say so in the PR
 
