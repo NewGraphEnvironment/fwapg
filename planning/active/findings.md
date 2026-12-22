@@ -99,24 +99,27 @@ before `stop_run` could fail the same way.
 
 ## Each fix undone alone (2026-12-22)
 
-15 changes to the fixed scripts, the whole test file run on each, macOS (`/bin/bash` 3.2) and Linux (bash 5.2, aarch64
-container). Unchanged, both give 122 of 122.
+15 changes to the fixed scripts, the whole test file (131 cases, as it stood after review round 1) run on each, on macOS
+(`/bin/bash` 3.2) and Linux (bash 5.2, aarch64 container). Unchanged, both give 131 of 131. The number is the cases that
+fail.
 
-| undone | fails, macOS | fails, Linux |
-|---|---|---|
-| the lock call (always "taken") | every exclusion case (27) | the same 27 |
-| the lock per checkout | the pairs in two checkouts, a run after a `kill -9`, a run while the handler works (runs in one checkout still exclude each other) | the same pairs (the test file stopped after them; it no longer does) |
-| `9>>` opened as `9>` | the holder is not named; the "is gone" message | the same |
-| the explicit unlock | a child left behind blocks the next run | the same |
-| unlock before `stop_run` | a run started while the handler waits gets in | the same |
-| unlock before the `nechako.ssn` removal | the same, for the build | the same |
-| the signals ignored in the check's handler | R lives on and the lock is held, after HUP, INT, QUIT or TERM; exit 0 | the same |
-| the check's QUIT trap | R lives on, the lock is held | exit 5, not 131 |
-| the build's QUIT trap | no log line | exit 1, not 131 |
-| PIPE ignored: summary, export-only, `die` | that case's exit is 141 | the same |
-| the flush at the head of `stop_run` | a finished run kills itself (137) | none: bash 5 does not keep a failed write |
-| workers stopped after R has died | the worker lives on | the same |
-| 131 in the sweep | the sweep goes on to its second name | the same |
+| undone | macOS | Linux | what fails |
+|---|---|---|---|
+| the lock call (always "taken") | 30 | 30 | the cases where a second run should be refused |
+| the lock per checkout | 30 | 27 | the pairs in two checkouts, the runs after a `kill -9` or while a handler works, the cases that block the file under `HOME`; five starts in one checkout and the two pairs in one checkout still exclude each other |
+| `9>>` opened as `9>` | 7 | 7 | the refusal does not name the holder |
+| the second look at a dead pid | 1 | 1 | a refusal in the moment before the holder writes its line names the dead run |
+| the explicit unlock | 3 | 4 | a child left behind blocks the next run |
+| unlock before `stop_run` | 3 | 3 | a run started while the handler waits gets in |
+| unlock before the `nechako.ssn` removal | 3 | 3 | the same, for the build |
+| the signals ignored in the check's handler | 12 | 12 | R lives on, the lock is held, exit 0 |
+| the check's QUIT trap | 2 | 1 | macOS: R lives on and holds the lock; Linux: exit 5, not 131 |
+| the build's QUIT trap | 1 | 2 | no `runs.log` line; Linux also exit 1, not 131 |
+| `trap : PIPE` in the check | 7 | 7 | exit 141, and no line when R was killed from outside |
+| `trap : PIPE` in the build | 2 | 2 | a refusal exits 141, not 2 |
+| the flush at the head of `stop_run` | 2 | 0 | a finished run kills itself (137); bash 5 does not keep a failed write |
+| workers stopped after R has died | 1 | 1 | the worker lives on |
+| 131 in the sweep | 1 | 1 | the sweep goes on to its second name |
 
 QUIT untrapped differs by shell: bash 3.2 dies without its EXIT handler, bash 5 ignores it and goes on when its child
 dies.
