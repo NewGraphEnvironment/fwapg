@@ -29,4 +29,7 @@
   traps). 180 cases; 19 changes undone on both platforms.
 - Round 5, over round 4's fixes: 3 findings, all fixed; it also walked 330 cells (stage, signal, output, shell), R gone
   and the lock free in each. 183 cases; 21 changes undone on both platforms.
-- Next: round 6 over round 5's fixes
+- Round 6, over round 5's fixes: 1 finding, fixed (older than the branch: a log that cannot be written was read as this
+  run's). It walked the 46 commands from R's start to the end of the script. 185 cases; 22 changes undone.
+- The real parallel run was repeated on the final scripts: same result line, second start refused.
+- Next: archive, PR

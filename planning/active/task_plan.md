@@ -100,13 +100,16 @@ Nothing here needs an owner decision.
       `extras/mainflow_tree/ssn/README.md` (the shared lock)
 - [x] Re-read every changed header claim against a measured case
 
+## Owed at the end (reported, done after merge)
+
+- [ ] Mark issue 63 done by hand once the pull request is merged, with a comment naming it (a merge into `newgraph` does not do it)
+
 ## Validation
 
 - [x] `ssnbler_lock_test.sh` passes on macOS and Linux
-- [ ] `/code-check branch` clean, three rounds at least
-- [ ] PWF checkboxes match landed work
-- [ ] `/planning-archive`, then `/gh-pr-push` with `--base newgraph`; #63 is closed by hand after the merge, with a comment
-      naming the PR (a merge into `newgraph` does not close it)
+- [x] `/code-check branch`, three rounds at least: six run, ended on an enumeration (`review-verdict.md`)
+- [x] PWF checkboxes match landed work
+- [x] `/planning-archive`, then `/gh-pr-push` with `--base newgraph`
 
 Branch: `63-ssnbler-run-lock-and-exit-handler-an-emp`, from `origin/newgraph`. A Plan-agent review runs beside Phase 1.
 

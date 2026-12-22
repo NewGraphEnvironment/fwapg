@@ -99,9 +99,10 @@ before `stop_run` could fail the same way.
 
 ## Each fix undone alone (2026-12-22)
 
-21 changes to the fixed scripts, the whole test file run on each, on macOS
-(`/bin/bash` 3.2) and Linux (bash 5.2, aarch64 container). Unchanged, both give 183 of 183, and so does macOS under
-bash 5.3. Each change fails at least one case on both, but for the two rows that name a shell. How many fail varies by a case or two between runs for some of them.
+22 changes to the fixed scripts, the whole test file run on each, on macOS
+(`/bin/bash` 3.2) and Linux (bash 5.2, aarch64 container). Unchanged, both give 185 of 185, and so does macOS under
+bash 5.3. Each change fails at least one case on both, but for the two rows that name a shell and the one on a
+read-only log, which root in the container can write. How many fail varies by a case or two between runs for some of them.
 
 | undone | what fails |
 |---|---|
@@ -124,6 +125,7 @@ bash 5.3. Each change fails at least one case on both, but for the two rows that
 | PIPE ignored first in the build's signal traps | bash 5.3 only (macOS): both outputs closed, no `runs.log` line, `nechako.ssn` stays |
 | `\|\| true` after the check's summary | a `date` that fails after R: no `runs.log` line |
 | the `? ?` for a `date` that fails | the name is not in field 3 of the line, where the sweep reads it |
+| the old log removed before R | an earlier run's read-only log is read as this run's: exit 1, R never started |
 | `\|\| true` after the `sleep` between samples | a `sleep` that fails while R runs: exit 5 and no line |
 | 131 in the sweep | the sweep goes on to its second name |
 

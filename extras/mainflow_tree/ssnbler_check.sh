@@ -175,6 +175,8 @@ else
 fi
 
 start=$(date +%s)
+# an earlier run's log must not be read as this one's where this one cannot write it
+rm -f "$log"
 # $outlets unquoted: an empty value passes no argument
 Rscript ssnbler_check.R "$dir/$name.gpkg" "$dir/lsn_$name" $outlets > "$log" 2>&1 &
 pid=$!

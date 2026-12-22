@@ -469,6 +469,15 @@ ok "check, date fails after R: its log line, the name in field 3" grep -q '^? ? 
 /bin/rm -f "$T/bin/date"
 reset
 
+# an earlier run's log, which this one may not write, is not read as this one's
+printf 'node errors: 7  outlets: 1\n' > "$T/a/data/ssnbler/n1.log"
+chmod 444 "$T/a/data/ssnbler/n1.log"
+check a "$T/one.out" n1
+finish "$job"
+is "check, a read-only log of an earlier run: exit" "$rc" 0
+is "check, a read-only log of an earlier run: R started" "$(started)" 1
+reset
+
 # a tool that fails while R runs does not end the run without its line
 real_sleep=$(command -v sleep)
 printf '#!/bin/bash\n[ "$1" != 3 ] || { touch "$STUB/slept"; exit 1; }\nexec %s "$@"\n' "$real_sleep" > "$T/bin/sleep"
