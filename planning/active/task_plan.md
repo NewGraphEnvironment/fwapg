@@ -73,7 +73,7 @@ Nothing here needs an owner decision.
 
 ## Phase 2: The shared lock and the handlers
 
-- [x] Add `extras/mainflow_tree/ssnbler_lock.sh`, sourced by both: `lock_take` (0 taken, 1 held, 2 cannot; writes pid, script
+- [x] Add `extras/mainflow_tree/ssnbler_lock.sh`, sourced by both: `lock_take` (0 taken, 1 not, with the reason on stderr; writes pid, script
       and checkout for the message) and `lock_release`
 - [x] `ssnbler_check.sh`: use it in place of lines 81-97; start the EXIT trap with `trap '' PIPE HUP INT QUIT TERM`; add
       `trap 'final=131; exit' QUIT`; ignore PIPE before the last `echo`; correct the header (131, machine-wide lock, no

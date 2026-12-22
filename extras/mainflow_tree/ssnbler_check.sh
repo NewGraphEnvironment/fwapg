@@ -41,9 +41,12 @@ set -euo pipefail
 # plausible 0 or 1.
 final=5
 trap 'exit "$final"' EXIT
+# A write to a reader that has gone fails instead of ending the script, bash's own
+# messages included (it reports an R killed from outside). A command, not '', which
+# R and the tools would inherit: they keep the default.
+trap : PIPE
 die() {
   final=$1
-  trap '' PIPE
   echo "$2" >&2 || true
   exit
 }
@@ -153,7 +156,6 @@ n=$(ogrinfo -ro -q -sql "SELECT count(*) AS n FROM streams" "$dir/$name.gpkg" | 
 [ "${n:-0}" -gt 0 ] || die 5 "no tree segments for $name"
 if [ "$export_run" = only ]; then
   final=0
-  trap '' PIPE
   echo "exported $n segments to $dir/$name.gpkg" || true
   exit
 fi
@@ -285,7 +287,6 @@ area=$(grep -o '^area: .*[^ ]' "$log" | head -1 | tr -d '\n' || true)
 # the time in UTC, so lines from machines in different zones sort together
 summary="$(date -u '+%F %TZ') $name wscode=$wscode group=$group path=${path:-?} expected=${outlets:--} area_step=$SSNBLER_AREA gpkg_md5=$gpkg_md5 exit=$final r_exit=$r_rc peak_gb=$(awk -v k="$peak" 'BEGIN { printf "%.1f", k / 1048576 }') minutes=$((($(date +%s) - start + 59) / 60)) ${lines:-lines: ?} ${result:-node errors: ?} ${rels:-relationships: ?} ${area:-area: not run} ${build:-ssnbler: ?}"
 # the log first, so a closed stdout cannot lose the line
-echo "$summary" >> "$dir/runs.log" || echo "could not append to $dir/runs.log" >&2
-trap '' PIPE
+echo "$summary" >> "$dir/runs.log" || echo "could not append to $dir/runs.log" >&2 || true
 echo "$summary" || true
 exit

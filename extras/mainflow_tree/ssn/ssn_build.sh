@@ -36,7 +36,10 @@ wscode=100.567134
 max_lines=20000
 
 cd "$(dirname "$0")"
-[ -n "${DATABASE_URL:-}" ] || { echo "DATABASE_URL is not set" >&2; exit 2; }
+# until the handler is armed, a write to a reader that has gone fails and no more,
+# so a refusal keeps its status
+trap : PIPE
+[ -n "${DATABASE_URL:-}" ] || { echo "DATABASE_URL is not set" >&2 || true; exit 2; }
 PSQL="psql $DATABASE_URL -v ON_ERROR_STOP=1 -v wscode=$wscode"
 dir=data
 mkdir -p "$dir"

@@ -105,7 +105,7 @@ container). Unchanged, both give 122 of 122.
 | undone | fails, macOS | fails, Linux |
 |---|---|---|
 | the lock call (always "taken") | every exclusion case (27) | the same 27 |
-| the lock per checkout | every exclusion case | the same |
+| the lock per checkout | the pairs in two checkouts, a run after a `kill -9`, a run while the handler works (runs in one checkout still exclude each other) | the same pairs (the test file stopped after them; it no longer does) |
 | `9>>` opened as `9>` | the holder is not named; the "is gone" message | the same |
 | the explicit unlock | a child left behind blocks the next run | the same |
 | unlock before `stop_run` | a run started while the handler waits gets in | the same |
@@ -131,6 +131,12 @@ dies.
 - `ssn_build.sh` on the local database: exit 0, the same line as 2026-12-04 (5,455 lines, 1 outlet, the same additive
   function values) but for the SSNbler build. A check started beside it exited 2, naming it.
 
+## A reader that has gone, bash's own messages included (review round 1)
+
+Ignoring PIPE only before the script's own `echo`s left out what bash writes itself: with R killed from outside and the
+reader gone, "Killed: 9" ended the script with 141 and no `runs.log` line. `ssnbler_check.sh` now has `trap : PIPE` from
+its start. A trap that is a command, unlike an ignored signal, is not passed on, so R and the tools keep the default.
+
 ## Errors Encountered
 
 | Error | Resolution |
@@ -140,3 +146,4 @@ dies.
 | "after a killed run" got 0 starts, wanted 1 | what the killed script was running (`sleep 3`, `top`) holds the lock until it ends; the case waits for that |
 | Linux: "its R gone: the next run gets the lock" failed | the killed script's `sleep 3` still held the lock; the case waits for it |
 | Linux: R lived on after QUIT to the build's group | the stand-in R was a bash 5 script, which ignores QUIT; it now dies on it, as R does |
+| "HOME unset: says so" failed once in a few runs | a leftover of the case before (its script killed with -9) wrote into the same output file; the outputs are now removed between cases |

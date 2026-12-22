@@ -51,6 +51,13 @@ lock_take() {
     return 1
   fi
   read -r pid what < "$lock_file" || true
+  # a dead pid can be an earlier run's, killed with -9, in the moment before the
+  # run that now holds the lock writes its own: look again
+  if [ -n "$pid" ] && ! kill -0 "$pid" 2> /dev/null; then
+    sleep 1
+    pid=""
+    read -r pid what < "$lock_file" || true
+  fi
   if [ -z "$pid" ]; then
     lock_say "an SSNbler run is already going, just starting or ending"
   elif kill -0 "$pid" 2> /dev/null; then

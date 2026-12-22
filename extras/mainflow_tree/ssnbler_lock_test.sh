@@ -75,13 +75,13 @@ export PATH=$T/bin:$PATH
 
 for c in a b slow; do
   mkdir -p "$T/$c/ssn/data" "$T/$c/data/ssnbler"
-  cp "$src"/*.sh "$T/$c/"
+  cp "$src"/ssnbler_{check,lock,sweep}.sh "$T/$c/"
   cp "$src"/ssn/*.sh "$T/$c/ssn/"
   for n in n1 n2 n3 n4 n5; do echo stub > "$T/$c/data/ssnbler/$n.gpkg"; done
 done
 # "slow" pauses for 1 s just before the holder's pid is written
-perl -pi -e 's/^(\s*)(echo .*\$\$.*> )/$1sleep 1; $2/' "$T"/slow/*.sh "$T"/slow/ssn/*.sh
-grep -q 'sleep 1; echo' "$T"/slow/*.sh "$T"/slow/ssn/*.sh || { echo "no pid write found to slow down" >&2; exit 1; }
+perl -pi -e 's/^(\s*)(\(?echo "\$\$ .*> "\$lock_file")/$1sleep 1; $2/' "$T/slow/ssnbler_lock.sh"
+[ "$(grep -c 'sleep 1; (*echo "\$\$ ' "$T/slow/ssnbler_lock.sh")" -eq 1 ] || { echo "no pid write found to slow down" >&2; exit 1; }
 
 # --- helpers ---------------------------------------------------------------------
 ok() { # <name> <condition as a command...>
@@ -131,13 +131,14 @@ finish() {
   rc=0
   if within 40 gone "$1"; then wait "$1" 2> /dev/null || rc=$?; else rc=timeout; fi
 }
-# no process of the last case left, and no lock
+# no process of the last case left, and no lock. The outputs go too: what a script
+# killed with -9 was running can still write to them after the next case has started.
 reset() {
   local p
   rm -f "$STUB/hold" "$STUB/slow_rm"
   for p in $(jobs -p) $(cat "$STUB/started" "$STUB/leftover" 2> /dev/null); do kill -9 "$p" 2> /dev/null || true; done
   wait 2> /dev/null || true
-  /bin/rm -rf "$STUB"/* "$HOME/.cache" "$T"/*/data/ssnbler/.lock
+  /bin/rm -rf "$STUB"/* "$HOME/.cache" "$T"/*/data/ssnbler/.lock "$T"/*.out
 }
 trap 'reset; /bin/rm -rf "$T"' EXIT
 # the lock is free: the next run in the same checkout gets it, without having to
@@ -266,6 +267,23 @@ for what in check build; do
   reset
 done
 
+# the next holder has the lock but has not written its line yet, and the file still
+# names a run killed with -9: the message is about the new one
+mkdir -p "$HOME/.cache/fwapg"
+(exit 0) &
+dead=$!
+wait "$dead"
+echo "$dead ./old.sh in /gone" > "$HOME/.cache/fwapg/ssnbler.lock"
+touch "$STUB/hold"
+check slow "$T/one.out" n1
+first=$job
+within 10 eval '! unlocked' || true
+check b "$T/two.out" n1
+finish "$job"
+is "refused before the holder has written its line: exit" "$rc" 2
+ok "refused before the holder has written its line: names the holder" grep -q "pid $first" "$T/two.out"
+reset
+
 # HOME unset, and a lock file that cannot be opened (its name taken by a directory)
 for what in check build; do
   for h in unset blocked; do
@@ -338,17 +356,18 @@ done
 
 # a reader that has gone (true, a second before the script starts); the alarm
 # ends a run the lock should have refused
-unread() { # <case name> <wanted exit> <SSNBLER_EXPORT> <arguments of ssnbler_check.sh...>
+unread_script=./ssnbler_check.sh
+unread() { # <case name> <wanted exit> <SSNBLER_EXPORT> <arguments of $unread_script...>
   local name=$1 wanted=$2 export_run=$3
   shift 3
   (
     cd "$T/a"
     sleep 1
     rc=0
-    SSNBLER_EXPORT=$export_run "$real_perl" -e 'setpgrp(0, 0); $SIG{PIPE} = "DEFAULT"; alarm 30; exec @ARGV' ./ssnbler_check.sh "$@" 2>&1 || rc=$?
+    SSNBLER_EXPORT=$export_run "$real_perl" -e 'setpgrp(0, 0); $SIG{PIPE} = "DEFAULT"; alarm 30; exec @ARGV' $unread_script "$@" 2>&1 || rc=$?
     echo "$rc" > "$T/rc"
   ) | true
-  is "check, output closed, $name: exit" "$(cat "$T/rc")" "$wanted"
+  is "$unread_script, output closed, $name: exit" "$(cat "$T/rc")" "$wanted"
 }
 /bin/rm -f "$T/a/data/ssnbler/runs.log"
 unread "a clean run" 0 0 4 n1 100
@@ -357,10 +376,28 @@ ok "check, output closed, a clean run: the lock is free" lock_free
 reset
 unread "SSNBLER_EXPORT=only" 0 only 4 n1 100
 unread "a bad argument" 2 0 4
+/bin/rm -f "$T/a/data/ssnbler/runs.log"
+STUB_CRASH=1 unread "R killed from outside" 5 0 4 n1 100
+ok "check, output closed, R killed from outside: its log line" grep -q ' exit=5 ' "$T/a/data/ssnbler/runs.log"
+reset
+/bin/rm -f "$T/a/data/ssnbler/runs.log"
+mkdir "$T/a/data/ssnbler/runs.log"
+unread "runs.log cannot be written" 0 0 4 n1 100
+rmdir "$T/a/data/ssnbler/runs.log"
+reset
+mkdir -p "$HOME/.cache/fwapg/ssnbler.lock"
+unread "the lock file cannot be opened" 2 0 4 n1 100
+reset
 touch "$STUB/hold"
 check b "$T/one.out" n1
 within 15 started_is 1 || true
 unread "refused by the lock" 2 0 4 n1 100
+unread_script=./ssn/ssn_build.sh
+unread "refused by the lock" 2 0
+DATABASE_URL="" unread "no DATABASE_URL" 2 0
+reset
+mkdir -p "$HOME/.cache/fwapg/ssnbler.lock"
+unread "the lock file cannot be opened" 2 0
 reset
 
 # the sweep stops when its check was signalled, and goes on after a plain failure
