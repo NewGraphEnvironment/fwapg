@@ -33,8 +33,9 @@ set -euo pipefail
 # 5 no result (the export failed, the subset is empty, R failed, or anything else
 # went wrong); 6 the topology is clean and the area step failed; 129, 130, 131 or
 # 143 when the script itself got HUP, INT, QUIT or TERM: it then stops R and the
-# workers, frees the lock and writes no runs.log line. A reader of its output that
-# has gone does not change the status.
+# workers, frees the lock and writes no runs.log line. What the script itself
+# writes to a reader that has gone does not change the status; a tool that writes
+# to one (ogr2ogr or ogrinfo, with a warning) can die of it, and the run exits 5.
 
 # The exit status is $final: the EXIT trap exits with it, so a failure no line
 # here anticipated (set -e, set -u, a tool's own status) reads as 5, never as a

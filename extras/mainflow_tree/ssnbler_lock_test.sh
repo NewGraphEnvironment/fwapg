@@ -144,6 +144,8 @@ trap 'reset; /bin/rm -rf "$T"' EXIT
 # the lock is free: the next run in the same checkout gets it, without having to
 # take it over
 lock_free() {
+  # first, as the next line lets a stand-in R that is still running end
+  unlocked || return 1
   /bin/rm -f "$STUB/hold" "$STUB/slow_rm"
   check a "$T/free.out" n5
   finish "$job"

@@ -76,8 +76,7 @@ Nothing here needs an owner decision.
 - [x] Add `extras/mainflow_tree/ssnbler_lock.sh`, sourced by both: `lock_take` (0 taken, 1 not, with the reason on stderr; writes pid, script
       and checkout for the message) and `lock_release`
 - [x] `ssnbler_check.sh`: use it in place of lines 81-97; start the EXIT trap with `trap '' PIPE HUP INT QUIT TERM`; add
-      `trap 'final=131; exit' QUIT`; `trap : PIPE` from the start (review round 1; first PIPE was
-      ignored before the last `echo` only); correct the header (131, machine-wide lock, no
+      `trap 'final=131; exit' QUIT`; `trap : PIPE` from the start; correct the header (131, machine-wide lock, no
       line on a signal)
 - [x] `ssn_build.sh`: use it in place of lines 77-90; `lock_release` where the handler removes the lock, still after the
       `nechako.ssn` removal; correct the header (`kill -9` no longer leaves a lock to take over)
