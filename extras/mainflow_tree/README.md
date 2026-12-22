@@ -287,7 +287,7 @@ hold more than a cap (in GB):
 
     ./ssnbler_check.sh 60 klum 400 KLUM 1      # <cap_gb> <name> <wscode|-> [group|-] [expected outlets]
 
-It writes `data/ssnbler/klum.gpkg`, `data/ssnbler/lsn_klum` and `data/ssnbler/klum.log`, and once R has run appends a line
+It writes `data/ssnbler/klum.gpkg`, `data/ssnbler/lsn_klum` and `data/ssnbler/klum.log`, and puts the result on one line
 with the exit status, R's own status, peak memory, minutes, lines, result and SSNbler build to
 `data/ssnbler/runs.log`. It exits 0 when clean, 1 on node errors, bad edge relationships or an unexpected
 outlet count, 2 on bad arguments, when another run holds the lock or when the lock cannot be taken, 3 when

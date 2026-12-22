@@ -27,4 +27,6 @@
 - The real parallel run was repeated on the scripts as they stood after round 3: same result line, second start refused.
 - Round 4, over round 3's fixes: 4 findings, all fixed (one the PIPE fault of round 3 in the build's other signal
   traps). 180 cases; 19 changes undone on both platforms.
-- Next: round 5 over round 4's fixes
+- Round 5, over round 4's fixes: 3 findings, all fixed; it also walked 330 cells (stage, signal, output, shell), R gone
+  and the lock free in each. 183 cases; 21 changes undone on both platforms.
+- Next: round 6 over round 5's fixes

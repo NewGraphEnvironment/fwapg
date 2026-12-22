@@ -34,6 +34,8 @@ case $1 in
 esac
 # R dies on QUIT unless it was started with QUIT ignored; bash 5 would ignore it
 trap 'exit 131' QUIT
+# and on INT, which bash can outlive when a child ends in the same moment
+trap 'exit 130' INT
 [ -z "${STUB_STUBBORN:-}" ] || trap 'touch "$STUB/termed"' TERM
 if [ -n "${STUB_LEFTOVER:-}" ]; then
   sleep 30 > /dev/null 2>&1 &
@@ -463,8 +465,23 @@ chmod +x "$T/bin/date"
 check a "$T/one.out" n1
 finish "$job"
 is "check, date fails after R: exit" "$rc" 0
-ok "check, date fails after R: its log line" grep -q ' exit=0 ' "$T/a/data/ssnbler/runs.log"
+ok "check, date fails after R: its log line, the name in field 3" grep -q '^? ? n1 .* exit=0 ' "$T/a/data/ssnbler/runs.log"
 /bin/rm -f "$T/bin/date"
+reset
+
+# a tool that fails while R runs does not end the run without its line
+real_sleep=$(command -v sleep)
+printf '#!/bin/bash\n[ "$1" != 3 ] || { touch "$STUB/slept"; exit 1; }\nexec %s "$@"\n' "$real_sleep" > "$T/bin/sleep"
+chmod +x "$T/bin/sleep"
+/bin/rm -f "$T/a/data/ssnbler/runs.log" "$STUB/slept"
+touch "$STUB/hold"
+check a "$T/one.out" n1
+ok "check, sleep fails while R runs: it did" within 15 test -e "$STUB/slept"
+/bin/rm -f "$STUB/hold"
+finish "$job"
+is "check, sleep fails while R runs: exit" "$rc" 0
+ok "check, sleep fails while R runs: its log line" grep -q ' exit=0 ' "$T/a/data/ssnbler/runs.log"
+/bin/rm -f "$T/bin/sleep" "$STUB/slept"
 reset
 
 # the sweep stops when its check was signalled, and goes on after a plain failure

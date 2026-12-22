@@ -21,9 +21,9 @@ set -euo pipefail
 # SSNbler workers, sampled every 3 s: on macOS resident plus compressed, as top
 # reports it; on Linux resident plus swapped, from /proc. At 46,340 lines or
 # more (or with SSNBLER_PARALLEL=1) SSNbler starts a PSOCK cluster: separate R processes, reparented away from R, found by
-# the worker log path ssnbler_check.R puts on their command lines. Each run
-# that gets as far as R, and is not signalled, appends one line to
-# data/ssnbler/runs.log. With SSNBLER_AREA=1 in the
+# the worker log path ssnbler_check.R puts on their command lines. The result
+# goes on one line in data/ssnbler/runs.log; a run that ends before R starts, or
+# on a signal while R runs, writes none. With SSNBLER_AREA=1 in the
 # environment the export carries the tree's upstream area and ssnbler_check.R
 # goes on, after a clean topology check, to additive function values from it.
 # Exit status: 0 clean; 1 node errors,
@@ -120,7 +120,7 @@ stop_run() {
   kill "$@" 2> /dev/null || true
   for i in 1 2 3 4 5 6 7 8 9 10; do
     { [ -n "$pid" ] && kill -0 "$pid" 2> /dev/null; } || [ -n "$(workers)" ] || return 0
-    sleep 1
+    sleep 1 || true
   done
   kill -9 $pid $(workers) 2> /dev/null || true
 }
@@ -185,7 +185,7 @@ pid=$!
 # on the files, because a process can exit between the glob and the read, and
 # mawk stops at a file it cannot open. Kernel threads have no VmRSS and are left
 # out.
-os=$(uname -s)
+os=$(uname -s || true)
 memory_listing() {
   if [ "$os" = Darwin ]; then
     top -l 1 -stats pid,mem
@@ -246,7 +246,7 @@ while kill -0 "$pid" 2> /dev/null; do
       killed="memory could not be sampled ($kb), stopped"
       break
     fi
-    sleep 1
+    sleep 1 || true
     continue
   fi
   failures=0
@@ -261,7 +261,7 @@ while kill -0 "$pid" 2> /dev/null; do
     killed="system memory available at ${level}%, killed"
     break
   fi
-  sleep 3
+  sleep 3 || true
 done
 if [ -n "$killed" ]; then
   case $killed in memory*) final=4 ;; *) final=3 ;; esac
@@ -291,9 +291,10 @@ result=$(grep -o 'node errors: [0-9]*  outlets: [0-9]*' "$log" || true)
 build=$(grep -o '^ssnbler: .*[^ ]' "$log" | head -1 | tr -d '\n' || true)
 rels=$(grep -o 'relationships: [0-9]*  expected: [0-9]*  edges into two: [0-9]*' "$log" || true)
 area=$(grep -o '^area: .*[^ ]' "$log" | head -1 | tr -d '\n' || true)
-# "|| true": a tool that fails in here spoils its own field, not the whole line.
+# "|| true": the line is written even where a tool in it fails, and "? ?" keeps the
+# name in field 3, where the sweep reads it.
 # The time in UTC, so lines from machines in different zones sort together
-summary="$(date -u '+%F %TZ') $name wscode=$wscode group=$group path=${path:-?} expected=${outlets:--} area_step=$SSNBLER_AREA gpkg_md5=$gpkg_md5 exit=$final r_exit=$r_rc peak_gb=$(awk -v k="$peak" 'BEGIN { printf "%.1f", k / 1048576 }') minutes=$((($(date +%s) - start + 59) / 60)) ${lines:-lines: ?} ${result:-node errors: ?} ${rels:-relationships: ?} ${area:-area: not run} ${build:-ssnbler: ?}" || true
+summary="$(date -u '+%F %TZ' || echo '? ?') $name wscode=$wscode group=$group path=${path:-?} expected=${outlets:--} area_step=$SSNBLER_AREA gpkg_md5=$gpkg_md5 exit=$final r_exit=$r_rc peak_gb=$(awk -v k="$peak" 'BEGIN { printf "%.1f", k / 1048576 }') minutes=$((($(date +%s) - start + 59) / 60)) ${lines:-lines: ?} ${result:-node errors: ?} ${rels:-relationships: ?} ${area:-area: not run} ${build:-ssnbler: ?}" || true
 # the log first, so a closed stdout cannot lose the line
 echo "$summary" >> "$dir/runs.log" || echo "could not append to $dir/runs.log" >&2 || true
 echo "$summary" || true
