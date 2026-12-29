@@ -62,7 +62,7 @@ No point found today was lost, and none changed by a byte.
 
 **A simpler form, not taken:** `downstream_route_measure <= v_measure` with no rounding and only the upper clamp. It lost and moved nothing either, but missed 2 of those 39,345, on lines whose first segment starts above 0 (1,099 lines).
 
-**Prototype body** (both schemas):
+**Prototype body** (both schemas), as planned. The built one also takes a segment starting within 1 cm above the measure when none starts at or below it ("Built and measured"):
 
 ```sql
 RETURN QUERY
@@ -89,3 +89,77 @@ The returned point's m is the clamped one, so it can differ from the measure ask
 - The #41 rework had a `FWA_LocateAlong` with the closed top. It was not merged. Its test asserted that a gap measure returns nothing; the rule here returns the lower segment's end instead.
 - Upstream issue 81: a measure shared by two endpoints used to return two rows. One row is the behaviour to keep.
 - The maintainer asked, on 204, for an issue with the change as a diff on `schema.sql` plus a matching pull request as a migration.
+
+## Built and measured, 2026-12-29
+
+Migration `202612291625`. Same database, rolled-back transactions or temporary functions only; both functions' md5 was `a1e4e47e17c0ced74aa073690f2b7e3f` after every trial. "(b)" is the smaller fix, `>=` in place of `>` on the segment's end, run rather than worked out.
+
+**Sampled measures**, four new samples together (5,967 blue lines, 16,194 segments):
+
+| measure | n | none today | none, built | none, (b) |
+|---|---|---|---|---|
+| segment start | 16,194 | 0 | 0 | 0 |
+| segment start, 4 decimals | 16,194 | 5,118 | 0 | 5,118 |
+| segment middle | 16,194 | 0 | 0 | 0 |
+| segment end, m | 10,227 | 5,135 | 0 | 473 |
+| segment end, 4 decimals | 10,227 | 5,126 | 0 | 2,656 |
+| boundary, 2 decimals | 10,227 | 242 | 0 | 223 |
+| middle of the gap | 5,135 | 5,135 | 0 | 5,135 |
+| stream head, m | 5,967 | 5,967 | 0 | 0 |
+| 1 m past the head | 5,967 | 5,967 | 5,967 | 5,967 |
+
+Neither rule lost a point or moved one by a byte, on the 63,642 of these measures that return a point today. No call returned two rows. The largest difference between the measure asked for and the point's m was 2.4 mm.
+
+**Positions the callers store**, up to 150,000 distinct ones from each table:
+
+| positions | run | none today | none, built | none, (b) |
+|---|---|---|---|---|
+| barriers (`link`, first sample) | 150,000 | 100 | 0 | 87 |
+| barriers (`link`, second sample) | 150,000 | 101 | 0 | not run |
+| crossings | 150,000 | 15 | 0 | 6 |
+| modelled crossings | 150,000 | 4 | 0 | not run |
+| fish observations | 81,264 | 0 | 0 | not run |
+
+None lost, none moved. Of the 87 that (b) leaves, 73 are in a gap, 12 are rounded to just below a segment's start and 2 are just below a line's start.
+
+**A line that starts above 0.** The planned rule left 2 of the first 150,000 barriers with no point: 359263914 at 58.27 (its first segment starts at 58.27087) and 356457664 at 1399.23 (1399.23154). It allowed 1 cm above a line's end but 0.05 mm below its start. The built rule allows 1 cm at both. On the 1,099 lines that start above 0: the start at two decimals, 535 return nothing today and 0 now; 5 mm below the start, 1,099 and 0; 2 cm below, 1,099 and 1,099.
+
+**Heads at the column's value.** `upstream_route_measure` can sit up to 7e-12 above the geometry's last m. Sent as the measure at 255,011 heads: none return a point today, all do with the built rule, and 12,102 still do not with (b).
+
+**Whole-number measures, whole province:** 18,901 gain a point, none is lost. 18,020 are up to 1 cm past a stream's head, 868 are in a gap and 13 just below a line's start. (b) gains 165. The interval functions gain 246 rows between them and lose none.
+
+**Time:** 10,000 measures, three runs each, interleaved: 0.060 to 0.063 ms a call for both.
+
+**Reverts**, each red: no lower clamp, no upper clamp, 1 m in place of 1 cm above the end, 0.1 mm in place of 1 cm below the start, 1 m below the start, and no preference for a segment at or below the measure.
+
+## What each caller needs
+
+Read 2026-12-29 from each repo's default branch, from a code search of GitHub and of the local checkouts. Code that calls PostGIS's own `ST_LocateAlong` on a segment is not affected by either fix and is left out: that is most of `bcfishpass`, and `extras/channel_width` here.
+
+| caller | what it passes | needs now | likely later | covered by (a) |
+|---|---|---|---|---|
+| `link`, `lnk_barriers_unify()` | stored barrier positions, many at two decimals | a point for each; has a fallback for the missing ones | drop the fallback | yes, 0 of 300,000 missing |
+| `link`, habitat threshold script | a measure and one 100 m up, capped at the line's top | a point at a stream's head | the same | yes; (b) misses about 1 head in 20 |
+| `fresh`, `frs_point_locate()` | any measure, in full precision | a point at a head, and at crossings' fractional measures | the same, for any caller's measure | yes, the five measures and the head its notes name |
+| `wet`, gauge snapping checks | `fwa_indexpoint()`'s measure | a point at every candidate | the same | yes: these are segment starts, ends and heads |
+| `knowledge`, a figure's site points | measures at three decimals, in a SELECT list | no dropped rows | the same | yes |
+| `fissr_explore` | a stored measure, in a SELECT list | no dropped rows | the same | yes |
+| `extras/pcic_crosswalk` review layers | outlet and candidate measures, in a SELECT list | no dropped rows | the same | yes |
+| `bcfishobs` | the measure rounded up to a whole metre, in a SELECT list | no dropped observations | the same | yes, except 23 lines in the province whose top segment is so short that rounding up passes the head by more than 1 cm |
+| `bcfishpass`, PSCIS and user barriers | the PSCIS measure rounded up to a whole metre as `bcfishobs` does, and measures from a file, in a SELECT list | no dropped rows | the same | yes, with the same exception as `bcfishobs` |
+| `nr-water-notations` | a measure from `length_metre` | a point for each | the same | yes, see below |
+| `fwapgr`, `fwatlasbc` | any measure; whole-number intervals | a point, or an empty result past the end | the same | yes; past the end is still empty |
+
+"Likely later" is a reading of the code: no open issue in our packages that names the function asks for more.
+
+- **A measure from `length_metre`** (start plus a fraction of the length) passes its line's end by at most 6.4 mm, except on two of the 1,783,289 lines, where the column is far too long (380887761 by 175 m, 359572098 by 261 km). Inside 1 cm it gets a point.
+- **Nothing found relies on an empty result inside a stream.** One `link` test skips when the gap is gone.
+- **The returned point's m is not always the measure asked for** (up to 1 cm). No caller above reads it back.
+
+## Where to ask upstream
+
+- `smnorris/fwapg#81` is this function, but closed, about two rows for one measure.
+- `smnorris/fwapg#79`, open, would generate the measure columns from the geometry. They already match it on every segment (to 7e-12), so that would not close the gaps between segments, and its subject is the table.
+- `smnorris/fwapg#61`, open, is about rounding `FWA_IndexPoint`'s output.
+
+None fits, so a new issue, naming the first two.
