@@ -5,7 +5,7 @@ BEGIN;
 --   - a measure at the head of a stream
 --
 -- Find the segment with the highest start at or below the measure, and hold the measure within the m values
--- of that segment. If the stream starts above 0 and the measure is within 1cm below that start, use the first segment.
+-- of that segment. For a measure up to 1cm below the start of the stream, use the first segment (some streams start above 0).
 -- A measure more than 1cm from the segment is not on the stream, return nothing.
 
 CREATE OR REPLACE FUNCTION postgisftw.fwa_locatealong(blue_line_key integer, downstream_route_measure double precision) RETURNS TABLE(geom public.geometry)

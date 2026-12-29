@@ -124,9 +124,9 @@ None lost, none moved. Of the 87 that (b) leaves, 73 are in a gap, 12 are rounde
 
 **A line that starts above 0.** The planned rule left 2 of the first 150,000 barriers with no point: 359263914 at 58.27 (its first segment starts at 58.27087) and 356457664 at 1399.23 (1399.23154). It allowed 1 cm above a line's end but 0.05 mm below its start. The built rule allows 1 cm at both. On the 1,099 lines that start above 0: the start at two decimals, 535 return nothing today and 0 now; 5 mm below the start, 1,099 and 0; 2 cm below, 1,099 and 1,099.
 
-**Heads at the column's value.** `upstream_route_measure` can sit up to 7e-12 above the geometry's last m. Sent as the measure at 255,011 heads: none return a point today, all do with the built rule, and 12,102 still do not with (b).
+**Heads at the column's value.** `upstream_route_measure` can sit a hair above the geometry's last m (at most 1.8e-12 at a head). Sent as the measure at 255,011 heads: none return a point today, all do with the built rule, and 12,102 still do not with (b).
 
-**Whole-number measures, whole province:** 18,901 gain a point, none is lost. 18,020 are up to 1 cm past a stream's head, 868 are in a gap and 13 just below a line's start. (b) gains 165. The interval functions gain 246 rows between them and lose none.
+**Whole-number measures, whole province:** 18,901 gain a point, none is lost. 18,020 are up to 1 cm past a stream's head, 622 are in a gap, 246 are inside a segment less than 0.05 mm below its end, and 13 are just below a line's start. (b) gains 165. The interval functions look a measure up only inside a segment, so those 246 are the measures at which they can return a row they drop today.
 
 **Time:** 10,000 measures, three runs each, interleaved: 0.060 to 0.063 ms a call for both.
 
@@ -141,7 +141,7 @@ Read 2026-12-29 from each repo's default branch, from a code search of GitHub an
 | `link`, `lnk_barriers_unify()` | stored barrier positions, many at two decimals | a point for each; has a fallback for the missing ones | drop the fallback | yes, 0 of 300,000 missing |
 | `link`, habitat threshold script | a measure and one 100 m up, capped at the line's top | a point at a stream's head | the same | yes; (b) misses about 1 head in 20 |
 | `fresh`, `frs_point_locate()` | any measure, in full precision | a point at a head, and at crossings' fractional measures | the same, for any caller's measure | yes, the five measures and the head its notes name |
-| `wet`, gauge snapping checks | `fwa_indexpoint()`'s measure | a point at every candidate | the same | yes: these are segment starts, ends and heads |
+| `wet`, gauge snapping checks | `fwa_indexpoint()`'s measure | a point at every candidate | the same | yes: a measure anywhere on a segment gets a point |
 | `knowledge`, a figure's site points | measures at three decimals, in a SELECT list | no dropped rows | the same | yes |
 | `fissr_explore` | a stored measure, in a SELECT list | no dropped rows | the same | yes |
 | `extras/pcic_crosswalk` review layers | outlet and candidate measures, in a SELECT list | no dropped rows | the same | yes |
@@ -149,6 +149,8 @@ Read 2026-12-29 from each repo's default branch, from a code search of GitHub an
 | `bcfishpass`, PSCIS and user barriers | the PSCIS measure rounded up to a whole metre as `bcfishobs` does, and measures from a file, in a SELECT list | no dropped rows | the same | yes, with the same exception as `bcfishobs` |
 | `nr-water-notations` | a measure from `length_metre` | a point for each | the same | yes, see below |
 | `fwapgr`, `fwatlasbc` | any measure; whole-number intervals | a point, or an empty result past the end | the same | yes; past the end is still empty |
+
+Analysis scripts that read a point's elevation at a stored measure are covered the same way.
 
 "Likely later" is a reading of the code: no open issue in our packages that names the function asks for more.
 

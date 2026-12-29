@@ -22,7 +22,7 @@ Title: `FWA_LocateAlong returns nothing for some measures at segment ends`
 > We can see two fixes. Which would you prefer?
 >
 > 1. `>=` in place of `>` on the segment's end. It is one character, and both queries above return a point. 87 of those 100 positions still return nothing, most of them because the measure falls in the gap between two segments (up to 7.7mm).
-> 2. Take the highest segment that starts at or below the measure, and hold the measure within its m values. All 100 return a point. The point's m can be up to 1cm from the measure asked for, and anything further off a segment still returns nothing.
+> 2. Take the highest segment that starts at or below the measure (or the first one, for a measure up to 1cm below the start of a stream), and hold the measure within its m values. All 100 return a point. The point's m can be up to 1cm from the measure asked for, and anything further off a segment still returns nothing.
 >
 > In about 64,000 sampled measures that return a point now, neither one moved it. This looks related to #79 and #81, but the measure columns already match the m values, so generating them would leave the gaps.
 >
@@ -73,7 +73,7 @@ Title: `FWA_LocateAlong returns nothing for some measures at segment ends`
 
 Branch `locatealong-segment-gap`. Title: `FWA_LocateAlong - return a point for every measure on a stream`
 
-> `FWA_LocateAlong` returned nothing for a measure in the few mm between two segments, or at the head of a stream (#<issue>). It now takes the highest segment that starts at or below the measure and holds the measure within that segment's m values. A measure more than 1cm from the segment still returns nothing, and a stream that starts above 0 gets the same 1cm below its start.
+> `FWA_LocateAlong` returned nothing for a measure in the few mm between two segments, or at the head of a stream (#<issue>). It now takes the highest segment that starts at or below the measure and holds the measure within that segment's m values. A measure more than 1cm from the segment still returns nothing. The same 1cm applies below the start of a stream, since some start above 0.
 >
 > Points returned before are unchanged in about 64,000 sampled measures, and the time per call is the same. The signature is unchanged.
 >
