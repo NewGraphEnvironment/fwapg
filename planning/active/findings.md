@@ -136,17 +136,17 @@ None lost, none moved. The fish observations could not show a miss: the table is
 
 Read 2026-12-29 from each repo's default branch, from a code search of GitHub and of the local checkouts. Code that calls PostGIS's own `ST_LocateAlong` on a segment is not affected by either fix and is left out: that is most of `bcfishpass`, and `extras/channel_width` here.
 
-Where the code calculates the measure from a point, it does it in one of two ways, A or B, described below the table. The rest are given by the user or stored. "Yes" means every measure on the stream gets a point; A and B can each, rarely, give a measure that is off it.
+Where the code calculates the measure from a point, it does it in one of two ways, A or B, described below the table. The rest are given by the user, or stored by another step. "Yes" means every measure on the stream gets a point; A and B can each, rarely, give a measure that is off it.
 
 | caller | what it passes | needs now | likely later | covered by (a) |
 |---|---|---|---|---|
 | `link`, `lnk_barriers_unify()` | stored barrier positions, many at two decimals | a point for each; has a fallback for the missing ones | drop the fallback | yes, 0 of 300,000 missing |
-| `link`, habitat threshold script | a stored measure, and one 100 m up capped at the line's top | a point at a stream's head | the same | yes; (b) misses about 1 head in 20 |
+| `link`, habitat threshold script | `bcfishobs`' stored measure (A), and one 100 m up capped at the line's top | a point at a stream's head | the same | yes; (b) misses about 1 head in 20 |
 | `fresh`, `frs_point_locate()` | whatever its caller gives, in full precision; its own snap uses A | a point at a head, and at crossings' fractional measures | the same | yes, the five measures and the head its notes name |
 | `wet`, gauge snapping checks | `fwa_indexpoint()`'s measure, B | a point at every candidate | the same | yes |
-| `knowledge`, a figure's site points | a stored measure at three decimals, in a SELECT list | no dropped rows | the same | yes |
+| `knowledge`, a figure's site points | A, from `fresh`'s snap, stored, in a SELECT list | no dropped rows | the same | yes |
 | `fissr_explore` | A, stored, in a SELECT list | no dropped rows | the same | yes |
-| `extras/pcic_crosswalk` review layers | B, stored, in a SELECT list | no dropped rows | the same | yes |
+| `extras/pcic_crosswalk` review layers | B, stored; 7 of 38,146 placed rows were rewritten by later steps (1 mm below a segment's end, or a segment's own start); in a SELECT list | no dropped rows | the same | yes |
 | `bcfishobs` | A, in a SELECT list | no dropped observations | the same | yes |
 | `bcfishpass`, PSCIS and user barriers | A for PSCIS, a file's measures for the barriers, in a SELECT list | no dropped rows | the same | yes |
 | `nr-water-notations` | B | a point for each | the same | yes |
@@ -161,6 +161,7 @@ Analysis scripts that read a point's elevation at a stored measure are covered t
 
 "Likely later" is a reading of the code: no open issue in our packages that names the function asks for more.
 
+- **Some positions never reach the function.** `bcfishpass`' user barriers, and `link`'s falls and user barriers, first join the file's measure to a segment by its range, which drops a measure at a head and most of those in a gap, with or without this fix.
 - **Nothing found relies on an empty result inside a stream.** One `link` test skips when the gap is gone.
 - **The returned point's m is not always the measure asked for** (up to 1 cm). No caller above reads it back.
 

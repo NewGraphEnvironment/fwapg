@@ -15,3 +15,8 @@
 - Phase 4: cherry-picked here; `research/fwa_position_codes.md` revised
 - Phase 5: `drafts.md` written, posted nowhere
 - Next: `/code-check branch`, push both branches, archive, open the PR
+
+## Review, 2026-12-29
+
+- `/code-check branch`, four rounds: nothing found in the function, tests or migration; 12 findings, all in text, all fixed. One was inside an earlier fix, so round 4 was an enumeration (55 items), and its one finding is fixed
+- Next: push both branches, archive, open the PR
