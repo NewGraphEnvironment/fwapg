@@ -120,7 +120,7 @@ Neither rule lost a point or moved one by a byte, on the 63,642 of these measure
 | modelled crossings | 150,000 | 4 | 0 | not run |
 | fish observations | 81,264 | 0 | 0 | not run |
 
-None lost, none moved. Of the 87 that (b) leaves, 73 are in a gap, 12 are rounded to just below a segment's start and 2 are just below a line's start.
+None lost, none moved. The fish observations could not show a miss: the table is filled by this function in a SELECT list, so a missed row was never stored (`fresh`'s notes record 375,965 matches in each of two builds, with 375,959 and 375,963 stored). The PSCIS part of the crossings has the same limit; the barriers do not, because `link` keeps a barrier with no point. Of the 87 that (b) leaves, 73 are in a gap, 12 are rounded to just below a segment's start and 2 are just below a line's start.
 
 **A line that starts above 0.** The planned rule left 2 of the first 150,000 barriers with no point: 359263914 at 58.27 (its first segment starts at 58.27087) and 356457664 at 1399.23 (1399.23154). It allowed 1 cm above a line's end but 0.05 mm below its start. The built rule allows 1 cm at both. On the 1,099 lines that start above 0: the start at two decimals, 535 return nothing today and 0 now; 5 mm below the start, 1,099 and 0; 2 cm below, 1,099 and 1,099.
 
@@ -145,8 +145,8 @@ Read 2026-12-29 from each repo's default branch, from a code search of GitHub an
 | `knowledge`, a figure's site points | measures at three decimals, in a SELECT list | no dropped rows | the same | yes |
 | `fissr_explore` | a stored measure, in a SELECT list | no dropped rows | the same | yes |
 | `extras/pcic_crosswalk` review layers | outlet and candidate measures, in a SELECT list | no dropped rows | the same | yes |
-| `bcfishobs` | the measure rounded up to a whole metre, in a SELECT list | no dropped observations | the same | yes, except 23 lines in the province whose top segment is so short that rounding up passes the head by more than 1 cm |
-| `bcfishpass`, PSCIS and user barriers | the PSCIS measure rounded up to a whole metre as `bcfishobs` does, and measures from a file, in a SELECT list | no dropped rows | the same | yes, with the same exception as `bcfishobs` |
+| `bcfishobs` | the measure rounded down to a whole metre, or the segment's start rounded up where that falls below it, in a SELECT list | no dropped observations | the same | yes, except 23 lines in the province whose top segment is so short that its start, rounded up, passes the head by more than 1 cm |
+| `bcfishpass`, PSCIS and user barriers | the PSCIS measure made whole as `bcfishobs` does, and measures from a file, in a SELECT list | no dropped rows | the same | yes, with the same exception as `bcfishobs` |
 | `nr-water-notations` | a measure from `length_metre` | a point for each | the same | yes, see below |
 | `fwapgr`, `fwatlasbc` | any measure; whole-number intervals | a point, or an empty result past the end | the same | yes; past the end is still empty |
 

@@ -5,7 +5,8 @@
 - Explored and drafted the phases; no plan gate in this pane: parked for the coordinator's plan gate
 - Created branch `45-fwa-locatealong-returns-no-point-for-a-m` off origin/newgraph
 - Scaffolded PWF baseline from issue #45 with the drafted phases
-- Next: parked 2026-12-29; paste the block under 
+- Parked 2026-12-29, resumed the same day
+
 ## Phases 1 to 5, 2026-12-29
 
 - Phase 1: merged upstream's `main` (204 only)

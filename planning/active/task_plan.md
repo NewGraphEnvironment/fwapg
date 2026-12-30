@@ -51,7 +51,7 @@ Decided by the owner, 2026-12-29 (answer on #45):
 - [x] Before the text is drafted: list what each caller needs now and later, and check the fix covers each (condition on decision 1)
 - [x] Script in the scratchpad, both rules as temporary functions, run on several samples of blue lines side by side, each about a minute: counts of no-point before and after, points lost and points moved, at segment starts, ends, 4- and 2-decimal ends, starts at 4 decimals, gap middles, midpoints, heads, and 1 m past heads
 - [x] Lost and moved are both 0, or each one is explained (both 0)
-- [x] Whole-number measures that gain a point, province-wide, since the maintainer's two other packages call this function with whole numbers only (18,901)
+- [x] Whole-number measures that gain a point, province-wide, since the maintainer's two other packages call this function mostly with whole numbers (18,901)
 - [x] Time per call, old against new, on the same 10,000 measures
 - [x] Record the numbers in `findings.md`
 
