@@ -85,7 +85,7 @@ The returned point's m is the clamped one, so it can differ from the measure ask
 
 - `newgraph` is one commit behind upstream's `main`: 204, `FWA_SliceWatershedAtPoint`, merged 2026-11-30.
 - `db/migrate.sh` compares each file's timestamp with the last one recorded, so order of arrival matters.
-- The local loaded database has no version table: no migration has been applied to it.
+- The local loaded database had no version table when this was planned. By the build it held `202610131654`, `202610240132` and `202611131236`, applied 2026-12-29 at 19:41 UTC by other work; `202611191911` and this issue's are pending. None of the three touches `FWA_LocateAlong`, and the trials applied the first two again without effect on it.
 - The #41 rework had a `FWA_LocateAlong` with the closed top. It was not merged. Its test asserted that a gap measure returns nothing; the rule here returns the lower segment's end instead.
 - Upstream issue 81: a measure shared by two endpoints used to return two rows. One row is the behaviour to keep.
 - The maintainer asked, on 204, for an issue with the change as a diff on `schema.sql` plus a matching pull request as a migration.
@@ -136,25 +136,31 @@ None lost, none moved. The fish observations could not show a miss: the table is
 
 Read 2026-12-29 from each repo's default branch, from a code search of GitHub and of the local checkouts. Code that calls PostGIS's own `ST_LocateAlong` on a segment is not affected by either fix and is left out: that is most of `bcfishpass`, and `extras/channel_width` here.
 
+Where the code calculates the measure from a point, it does it in one of two ways, A or B, described below the table. The rest are given by the user or stored. "Yes" means every measure on the stream gets a point; A and B can each, rarely, give a measure that is off it.
+
 | caller | what it passes | needs now | likely later | covered by (a) |
 |---|---|---|---|---|
 | `link`, `lnk_barriers_unify()` | stored barrier positions, many at two decimals | a point for each; has a fallback for the missing ones | drop the fallback | yes, 0 of 300,000 missing |
-| `link`, habitat threshold script | a measure and one 100 m up, capped at the line's top | a point at a stream's head | the same | yes; (b) misses about 1 head in 20 |
-| `fresh`, `frs_point_locate()` | any measure, in full precision | a point at a head, and at crossings' fractional measures | the same, for any caller's measure | yes, the five measures and the head its notes name |
-| `wet`, gauge snapping checks | `fwa_indexpoint()`'s measure | a point at every candidate | the same | yes: a measure anywhere on a segment gets a point |
-| `knowledge`, a figure's site points | measures at three decimals, in a SELECT list | no dropped rows | the same | yes |
-| `fissr_explore` | a stored measure, in a SELECT list | no dropped rows | the same | yes |
-| `extras/pcic_crosswalk` review layers | outlet and candidate measures, in a SELECT list | no dropped rows | the same | yes |
-| `bcfishobs` | the measure rounded down to a whole metre, or the segment's start rounded up where that falls below it, in a SELECT list | no dropped observations | the same | yes, except 23 lines in the province whose top segment is so short that its start, rounded up, passes the head by more than 1 cm |
-| `bcfishpass`, PSCIS and user barriers | the PSCIS measure made whole as `bcfishobs` does, and measures from a file, in a SELECT list | no dropped rows | the same | yes, with the same exception as `bcfishobs` |
-| `nr-water-notations` | a measure from `length_metre` | a point for each | the same | yes, see below |
+| `link`, habitat threshold script | a stored measure, and one 100 m up capped at the line's top | a point at a stream's head | the same | yes; (b) misses about 1 head in 20 |
+| `fresh`, `frs_point_locate()` | whatever its caller gives, in full precision; its own snap uses A | a point at a head, and at crossings' fractional measures | the same | yes, the five measures and the head its notes name |
+| `wet`, gauge snapping checks | `fwa_indexpoint()`'s measure, B | a point at every candidate | the same | yes |
+| `knowledge`, a figure's site points | a stored measure at three decimals, in a SELECT list | no dropped rows | the same | yes |
+| `fissr_explore` | A, stored, in a SELECT list | no dropped rows | the same | yes |
+| `extras/pcic_crosswalk` review layers | B, stored, in a SELECT list | no dropped rows | the same | yes |
+| `bcfishobs` | A, in a SELECT list | no dropped observations | the same | yes |
+| `bcfishpass`, PSCIS and user barriers | A for PSCIS, a file's measures for the barriers, in a SELECT list | no dropped rows | the same | yes |
+| `nr-water-notations` | B | a point for each | the same | yes |
 | `fwapgr`, `fwatlasbc` | any measure; whole-number intervals | a point, or an empty result past the end | the same | yes; past the end is still empty |
+
+The two calculations, and the only places they give a measure more than 1 cm off the line, where (a) returns nothing, as today's function does:
+
+- **A, a whole metre:** `CEIL(GREATEST(start, FLOOR(LEAST(end, measure))))`, the measure rounded down, or the segment's start rounded up where that falls below it. On 23 lines in the province the top segment is so short that its start, rounded up, passes the head.
+- **B, start plus a fraction of `length_metre`:** passes a line's end by at most 6.4 mm, except on two of the 1,783,289 lines, where the column is far too long (380887761 by 175 m, 359572098 by 261 km).
 
 Analysis scripts that read a point's elevation at a stored measure are covered the same way.
 
 "Likely later" is a reading of the code: no open issue in our packages that names the function asks for more.
 
-- **A measure from `length_metre`** (start plus a fraction of the length) passes its line's end by at most 6.4 mm, except on two of the 1,783,289 lines, where the column is far too long (380887761 by 175 m, 359572098 by 261 km). Inside 1 cm it gets a point.
 - **Nothing found relies on an empty result inside a stream.** One `link` test skips when the gap is gone.
 - **The returned point's m is not always the measure asked for** (up to 1 cm). No caller above reads it back.
 

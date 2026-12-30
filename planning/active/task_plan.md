@@ -39,7 +39,7 @@ Decided by the owner, 2026-12-29 (answer on #45):
 - [x] Run them on the loaded database against today's function and record which are red: the reported measure, the gap, the head, the rounded start, 559.516 and the `postgisftw` case should be. They were, and so was 1399.23
 - [x] Migration from `db/create_migration.sh locatealong_segment_gap`, both functions by the rule chosen above. Keep the 4-decimal rounding on the segment's start with the clamp at both ends: together they place a measure rounded to just below a line's first segment (1,099 lines start above 0). `LIMIT 1` is what keeps upstream issue 81's case at one row (review S1) `202612291625`. Changed after the caller check: the limit is 1 cm below a line's first segment as well as above its end
 - [x] Build the trial: a migration carries its own `BEGIN;` and `COMMIT;`, which would end an outer transaction and leave the change in the database. Strip both from a copy and grep that none is left before running anything (review B1)
-- [x] Run the tests one transaction per test file, each rolled back, with these applied first, stripped the same way: `202610131654`, `202610240132`, `202611191911`, then the new one. The local database has run none of them, so without the first three `test_FWA_IndexPoint.sql` prints two `f` and `test_FWA_WatershedAtMeasure.sql` errors. Leave out `202611131236`, which rebuilds a table (review G1)
+- [x] Run the tests one transaction per test file, each rolled back, with these applied first, stripped the same way: `202610131654`, `202610240132`, `202611191911`, then the new one. When this was planned the local database had run none of them (it has since run the first two), so without the first three `test_FWA_IndexPoint.sql` prints two `f` and `test_FWA_WatershedAtMeasure.sql` errors. Leave out `202611131236`, which rebuilds a table (review G1)
 - [x] Take a baseline the same way without the new migration. With it, every `FWA_LocateAlong` and `FWA_IndexPoint` line reads `t`, and no line of another file turns from `t` to `f` (`test_hydroshed.sql` prints an empty value both before and after)
 - [x] Three reverts, each turning a test red: the lower clamp removed, the upper clamp removed, and the 1 cm limit raised to 1 m or more. Six were run, the other three for the rule below a line's start; each turned a test red
 - [x] After every run, `md5(prosrc)` of both functions on the database is still `a1e4e47e17c0ced74aa073690f2b7e3f`
@@ -71,7 +71,7 @@ Decided by the owner, 2026-12-29 (answer on #45):
 - [ ] Once the text is approved: put it in #45's body in place of the first draft, then send the upstream issue and pull request
 - [ ] Mark #45 done by hand once the upstream text is sent, update the rows in #71, and in #41 tick off that `newgraph` has 204 and change "cherry-picked onto `newgraph` after he merges it" to match #71
 - [ ] Tell the `link` package's repo: its workaround keeps working, and takes this function's point where it used its own. Its test "a measure in FWA's segment gap still gets a point" will skip once a database has the fix, so the workaround's own arm goes untested
-- [ ] Apply the pending migrations to the local loaded database, only when the owner says so: it has run none of them yet
+- [ ] Apply the pending migrations to the local loaded database, only when the owner says so: `202611191911` and `202612291625` are left
 
 ## Validation
 
