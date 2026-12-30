@@ -44,7 +44,7 @@ Decided by the owner, 2026-12-29 (answer on #45):
 - [x] Three reverts, each turning a test red: the lower clamp removed, the upper clamp removed, and the 1 cm limit raised to 1 m or more. Six were run, the other three for the rule below a line's start; each turned a test red
 - [x] After every run, `md5(prosrc)` of both functions on the database is still `a1e4e47e17c0ced74aa073690f2b7e3f`
 - [x] Phase 3's measurement, before the push (review O1)
-- [ ] `/code-check`, commit, push the branch to `origin`. No upstream pull request
+- [x] `/code-check`, commit, push the branch to `origin`. No upstream pull request
 
 ## Phase 3: Measure old against new
 
@@ -77,7 +77,7 @@ Decided by the owner, 2026-12-29 (answer on #45):
 
 - [x] Tests pass
 - [x] `/code-check` clean, ended by enumeration at round 4 (each commit, or once over the branch with `/code-check branch`)
-- [ ] PWF checkboxes match landed work
-- [ ] `/planning-archive` on completion
+- [x] PWF checkboxes match landed work
+- [x] `/planning-archive` on completion
 
 How each change is proved: the tests go red on today's function and green with the migration, in a transaction that rolls back; the old-against-new samples show no point lost or moved; the reverts show the tests can fail.
