@@ -79,7 +79,7 @@ Answered by the owner, 2026-12-31 (#41, "Answered at the plan gate"):
 
 - [x] `drafts.md`, one set for each piece, in the shape agreed on upstream's 204 and 205: an issue comment (161, 86) with the change as a diff on `schema.sql`, and a matching pull request body. Short, the behaviour first, nothing about the maintainer's own work. The first says that a 2D column needs `ST_Force2D`, that web service coordinates gain a z, and under 1(a) that the point's m can differ from the measure by a few mm. The second says that the functions are dropped and recreated, so any grants on them are reset and `pg_featureserv` may need a restart
 - [x] Every number in them checked against `findings.md`
-- [ ] Push both upstream branches to `origin` before this branch: creating or pushing a branch can publish the docs site (#56), so this branch's docs should be the last ones built. Look at the site after
+- [x] Push both upstream branches to `origin` before this branch: creating or pushing a branch can publish the docs site (#56), so this branch's docs should be the last ones built. Look at the site after
 
 ## Owed at the end (reported, done after merge)
 
@@ -93,6 +93,6 @@ Answered by the owner, 2026-12-31 (#41, "Answered at the plan gate"):
 - [x] Tests pass
 - [x] `/code-check` clean (each commit, or once over the branch with `/code-check branch`)
 - [x] PWF checkboxes match landed work
-- [ ] `/planning-archive` on completion
+- [x] `/planning-archive` on completion
 
 How each change is proved: its tests are red on today's function and green with the migration, in a transaction that rolls back; the old-against-new comparison shows nothing else moved; the reverts show that the tests can fail. Trials that replace a function run one after another, since each holds its lock until it rolls back; read-only and temporary-function measurements run side by side, each about a minute or less.
