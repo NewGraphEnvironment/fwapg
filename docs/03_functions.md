@@ -195,7 +195,9 @@ Return stream data downstream of Sheilds Lake:
 FWA_IndexPoint(
     point geometry(Point, 3005),
     tolerance float DEFAULT 5000,
-    num_features integer DEFAULT 1
+    num_features integer DEFAULT 1,
+    include_disconnected boolean DEFAULT true,
+    include_null_localcodes boolean DEFAULT true
 )
 
 FWA_IndexPoint(
@@ -203,7 +205,9 @@ FWA_IndexPoint(
     y float,
     srid integer,
     tolerance float DEFAULT 5000,
-    num_features integer DEFAULT 1
+    num_features integer DEFAULT 1,
+    include_disconnected boolean DEFAULT true,
+    include_null_localcodes boolean DEFAULT true
 )
 ```
 
@@ -228,7 +232,11 @@ Snaps a point to the stream network. Provided a point (as either a BC Albers poi
 ### Options
 
 `tolerance` - Return only stream feature(s) within this distance (metres) (default = `5000`)  
-`num_features` - Number of features to be returned (default = `1`)
+`num_features` - Number of features to be returned (default = `1`)  
+`include_disconnected` - Include disconnected streams, with watershed code `999` (default = `true`)  
+`include_null_localcodes` - Include stream segments with no local code (default = `true`)
+
+At most one point is returned per stream (`blue_line_key`), on the nearest segment of the stream. The `include_` options are applied before finding this segment. When the nearest segment of a stream is excluded, the point returned is on its nearest segment that is not excluded.
 
 ### Examples
 
