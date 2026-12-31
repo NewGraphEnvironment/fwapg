@@ -28,56 +28,56 @@ Answered by the owner, 2026-12-31 (#41, "Answered at the plan gate"):
 
 ## Phase 1: Set up, and the issue for the split-out piece
 
-- [ ] `git fetch upstream`; if `upstream/main` holds a migration this branch lacks, merge it first (level at planning, 2026-12-30)
-- [ ] Open the issue for the split-out piece: the five functions at a stream's head, then the measure read from m (left out under (b)). Its body carries the numbers from `findings.md`, the channel width change (left out under 2(b)), the rule that `a8d00b9` used, its test cases and the phases, so it can be built from the body alone
-- [ ] Add it to #71 as a member after #41, and note in #41's list that item 2's remainder moved there
-- [ ] Baseline on the loaded database, each test file in its own transaction that rolls back, one after another, with the pending migrations applied first (their own `BEGIN;` and `COMMIT;` stripped, and a grep that none is left). Read `fwapg.db_version` for what is pending; at planning it was `202611191911` and `202612291625`. Use `psql -v ON_ERROR_ROLLBACK=on` without `ON_ERROR_STOP`, and count an error as red: otherwise the first error hides every later result in its transaction (review 6)
+- [x] `git fetch upstream`; if `upstream/main` holds a migration this branch lacks, merge it first (level at planning, 2026-12-30)
+- [x] Open the issue for the split-out piece: the five functions at a stream's head, then the measure read from m (left out under (b)). Opened as #73, 2026-12-31. Its body carries the numbers from `findings.md`, the channel width change (left out under 2(b)), the rule that `a8d00b9` used, its test cases and the phases, so it can be built from the body alone
+- [x] Add it to #71 as a member after #41, and note in #41's list that item 2's remainder moved there
+- [x] Baseline on the loaded database, each test file in its own transaction that rolls back, one after another, with the pending migrations applied first (their own `BEGIN;` and `COMMIT;` stripped, and a grep that none is left). Read `fwapg.db_version` for what is pending; at planning it was `202611191911` and `202612291625`. Use `psql -v ON_ERROR_ROLLBACK=on` without `ON_ERROR_STOP`, and count an error as red: otherwise the first error hides every later result in its transaction (review 6)
 
 ## Phase 2: The point keeps z and m
 
-- [ ] Branch `indexpoint-point-z` off `upstream/main`, in a separate worktree. No `planning/`, no issue numbers of this fork, no session trailers
-- [ ] Tests first in `tests/test_FWA_IndexPoint.sql`, each a scalar subquery with `IS TRUE` so that no row prints `f`. Only the z and m cases are red today; the last two hold what must not change
+- [x] Branch `indexpoint-point-z` off `upstream/main`, in a separate worktree. No `planning/`, no issue numbers of this fork, no session trailers
+- [x] Tests first in `tests/test_FWA_IndexPoint.sql`, each a scalar subquery with `IS TRUE` so that no row prints `f`. Only the z and m cases are red today; the last two hold what must not change
   - the point has z and m, in BC Albers (red today)
   - it is within 1e-6 m of the closest point on the matched segment, and its z is between that segment's lowest and highest (the z half red today)
   - the measure is the one returned before, pinned at a point where the two ways of calculating it differ by about 2 mm (804254.4, 1591269.4). Under (b) or (c): the measure equals the point's m
   - a MultiPoint input gives the same point and measure as its Point. Select the columns: an inlined function does not compute one that nobody reads
-- [ ] Migration `indexpoint_point_z`: `CREATE OR REPLACE` of `whse_basemapping.fwa_indexpoint`, starting from `202610240132`'s body. Drop `ST_LineMerge`, which loses the m, and return `ST_LineInterpolatePoint` at the fraction of the closest point. The measure's expression stays. `postgisftw.fwa_indexpoint` passes the result through and does not change
-- [ ] `docs/03_functions.md` (the `geom` row, that its m can differ from the returned measure by a few mm under 1(a), and the two example outputs) and `docs/01_usage.md` (the 2D cast becomes `ST_Force2D(i.geom)::geometry(Point, 3005) AS geom`; without the `AS` the column is named `st_force2d`)
-- [ ] The Sooke River example, in both files and `README.md`, prints 350.2530543284006, but today's function already gives 350.300359816298. Update it, calling `postgisftw.` by name, and say in the commit message that the old output came from older data and not from this change. Leave the hydrometric tables in `01_usage.md`, which need an outside download
-- [ ] Old against new on the 2,933 random points at 5 streams each: every column but `geom` identical, and the 2D position within 1e-6 m
-- [ ] Reverts, each turning a test red: `ST_LineMerge` put back; `ST_ClosestPoint` put back as the point; the measure read from m (the pinned measure, under 1(a)); `ST_LineLocatePoint` given the input itself (the MultiPoint case errors)
-- [ ] `/code-check`, commit
+- [x] Migration `indexpoint_point_z`: `CREATE OR REPLACE` of `whse_basemapping.fwa_indexpoint`, starting from `202610240132`'s body. Drop `ST_LineMerge`, which loses the m, and return `ST_LineInterpolatePoint` at the fraction of the closest point. The measure's expression stays. `postgisftw.fwa_indexpoint` passes the result through and does not change
+- [x] `docs/03_functions.md` (the `geom` row, that its m can differ from the returned measure by a few mm under 1(a), and the two example outputs) and `docs/01_usage.md` (the 2D cast becomes `ST_Force2D(i.geom)::geometry(Point, 3005) AS geom`; without the `AS` the column is named `st_force2d`)
+- [x] The Sooke River example, in both files and `README.md`, prints 350.2530543284006, but today's function already gives 350.300359816298. Update it, calling `postgisftw.` by name, and say in the commit message that the old output came from older data and not from this change. Leave the hydrometric tables in `01_usage.md`, which need an outside download
+- [x] Old against new on the 2,933 random points at 5 streams each: every column but `geom` identical, and the 2D position within 1e-6 m
+- [x] Reverts, each turning a test red: `ST_LineMerge` put back; `ST_ClosestPoint` put back as the point; the measure read from m (the pinned measure, under 1(a)); `ST_LineLocatePoint` given the input itself (the MultiPoint case errors)
+- [x] Commit (`/code-check` runs once, over the branch)
 
 ## Phase 3: The stream filters
 
-- [ ] Branch `indexpoint-stream-filters` off `indexpoint-point-z`
-- [ ] Tests first, taken from `a8d00b9`. Red today, as errors: the calls that use a flag, and the boundary point
+- [x] Branch `indexpoint-stream-filters` off `indexpoint-point-z`
+- [x] Tests first, taken from `a8d00b9`. Red today, as errors: the calls that use a flag, and the boundary point
   - `include_disconnected => false` leaves out Teanook Lake (354094227) and still returns the next streams
   - `include_null_localcodes => false` returns blue line 359010948 on segment 44074564, not on its nearest segment, which has no local code
   - with no flags given, the rows equal those with both `true`, and are not empty
   - calls with 1, 3 and 5 arguments and with named arguments resolve, and `postgisftw` passes both flags on
   - a point on a watershed-group boundary (991961.3809999991, 1065362.4670000002) returns one row
-- [ ] Migration `indexpoint_stream_filters`: both functions, both comments, the filters beside `edge_type != 6010` inside the 100-nearest search, written as in `a8d00b9`: `($4 OR NOT str.wscode_ltree <@ '999'::public.ltree)` and `($5 OR str.localcode_ltree IS NOT NULL)`, and the `EXISTS` for the in-BC flag. `postgisftw` calls the other by its full name. Do not take `a8d00b9`'s change of the measure under 1(a)
-- [ ] Apply it twice in one rolled-back transaction: the second run does not fail, and one function of each name is left. Then the point's migration once more: record that a 1-argument call is now ambiguous, which is why the rule above exists
-- [ ] `docs/03_functions.md`: both parameters, and that they apply before the per-stream pick
-- [ ] Old against new, no flags: identical on the 2,933 points. With both flags `false`: equal, row for row, to an independent query that filters before the pick
-- [ ] Time per call, old against new, no flags, on the same points, interleaved
-- [ ] Reverts, each red: the filters moved after the pick, each filter removed, the `EXISTS` put back to a join
-- [ ] `/code-check`, commit
+- [x] Migration `indexpoint_stream_filters`: both functions, both comments, the filters beside `edge_type != 6010` inside the 100-nearest search, written as in `a8d00b9`: `($4 OR NOT str.wscode_ltree <@ '999'::public.ltree)` and `($5 OR str.localcode_ltree IS NOT NULL)`, and the `EXISTS` for the in-BC flag. `postgisftw` calls the other by its full name. Do not take `a8d00b9`'s change of the measure under 1(a)
+- [x] Apply it twice in one rolled-back transaction: the second run does not fail, and one function of each name is left. Then the point's migration once more: record that a 1-argument call is now ambiguous, which is why the rule above exists
+- [x] `docs/03_functions.md`: both parameters, and that they apply before the per-stream pick
+- [x] Old against new, no flags: identical on the 2,933 points. With both flags `false`: equal, row for row, to an independent query that filters before the pick
+- [x] Time per call, old against new, no flags, on the same points, interleaved
+- [x] Reverts, each red: the filters moved after the pick, each filter removed, the `EXISTS` put back to a join
+- [x] Commit (`/code-check` runs once, over the branch)
 
 ## Phase 4: Carry both here, and check the callers
 
-- [ ] Cherry-pick both commits. Check that both timestamps sort after `202612291625`
-- [ ] All tests with every pending migration applied, in rolled-back transactions one after another: every line of `test_FWA_IndexPoint.sql` and `test_FWA_LocateAlong.sql` reads `t`, and no line of another file that read `t` in the Phase 1 baseline has changed
-- [ ] The `wet` and `link` packages turn on their own tests of the rework once the function has `include_disconnected`, which comes true here before the measure changes. Run those tests against the four migrations through each package's trial variable, one package at a time (it rolls back). `wet`: `WET_FWAPG_TRIAL` takes one file, so join the four in a scratch file with every `BEGIN;` and `COMMIT;` removed, and run `test-wet_station_snap.R`. `link`: `LNK_FWAPG_TRIAL` takes the four absolute paths joined with `:`; run `test-lnk_fwapg_gate.R`. A red one is recorded with its cause, and decides whether that package needs an issue before a database is migrated
-- [ ] No caller found while planning writes the point to a 2D column, except the example in the docs (`findings.md`, "Who uses the point"). Check `fresh` and the extras again at build time
-- [ ] `research/fwa_position_codes.md`: a dated revision with the stream-head numbers for the trace functions, and which parts of the rework are now on `newgraph`
-- [ ] After every run, `md5(prosrc)` of both `fwa_indexpoint` functions and both `fwa_locatealong` functions on the database is what it was at planning (`findings.md`)
+- [x] Cherry-pick both commits. Check that both timestamps sort after `202612291625`
+- [x] All tests with every pending migration applied, in rolled-back transactions one after another: every line of `test_FWA_IndexPoint.sql` and `test_FWA_LocateAlong.sql` reads `t`, and no line of another file that read `t` in the Phase 1 baseline has changed
+- [x] The `wet` and `link` packages turn on their own tests of the rework once the function has `include_disconnected`, which comes true here before the measure changes. Run those tests against the four migrations through each package's trial variable, one package at a time (it rolls back). `wet`: `WET_FWAPG_TRIAL` takes one file, so join the four in a scratch file with every `BEGIN;` and `COMMIT;` removed, and run `test-wet_station_snap.R`. `link`: `LNK_FWAPG_TRIAL` takes the four absolute paths joined with `:`; run `test-lnk_fwapg_gate.R`. A red one is recorded with its cause, and decides whether that package needs an issue before a database is migrated
+- [x] No caller found while planning writes the point to a 2D column, except the example in the docs (`findings.md`, "Who uses the point"). Check `fresh` and the extras again at build time
+- [x] `research/fwa_position_codes.md`: a dated revision with the stream-head numbers for the trace functions, and which parts of the rework are now on `newgraph`
+- [x] After every run, `md5(prosrc)` of both `fwa_indexpoint` functions and both `fwa_locatealong` functions on the database is what it was at planning (`findings.md`)
 
 ## Phase 5: The upstream texts, drafted and not sent
 
-- [ ] `drafts.md`, one set for each piece, in the shape agreed on upstream's 204 and 205: an issue comment (161, 86) with the change as a diff on `schema.sql`, and a matching pull request body. Short, the behaviour first, nothing about the maintainer's own work. The first says that a 2D column needs `ST_Force2D`, that web service coordinates gain a z, and under 1(a) that the point's m can differ from the measure by a few mm. The second says that the functions are dropped and recreated, so any grants on them are reset and `pg_featureserv` may need a restart
-- [ ] Every number in them checked against `findings.md`
+- [x] `drafts.md`, one set for each piece, in the shape agreed on upstream's 204 and 205: an issue comment (161, 86) with the change as a diff on `schema.sql`, and a matching pull request body. Short, the behaviour first, nothing about the maintainer's own work. The first says that a 2D column needs `ST_Force2D`, that web service coordinates gain a z, and under 1(a) that the point's m can differ from the measure by a few mm. The second says that the functions are dropped and recreated, so any grants on them are reset and `pg_featureserv` may need a restart
+- [x] Every number in them checked against `findings.md`
 - [ ] Push both upstream branches to `origin` before this branch: creating or pushing a branch can publish the docs site (#56), so this branch's docs should be the last ones built. Look at the site after
 
 ## Owed at the end (reported, done after merge)

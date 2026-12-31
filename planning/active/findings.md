@@ -66,3 +66,39 @@ Read 2026-12-30 from each repo's default branch, from a code search of GitHub.
 - `a8d00b9` has working bodies for all five functions, and tests: heads in `FWA_WatershedStream`, `FWA_WatershedHex` and `FWA_DownstreamTrace`, and `FWA_UpstreamBorderCrossings(356364911, 1045.8644239278228) = 'USA_49'`.
 - Its closed top matters: with no top at all, `FWA_DownstreamTrace` traced from a measure 49 m past the last segment it had.
 - `FWA_UpstreamBorderCrossings` can also get a slice fraction above 1 there, and fail.
+
+## Built and measured 2026-12-31
+
+On the loaded provincial database, with temporary functions or in transactions that rolled back. The same 2,933 random points, 5 streams each within 5 km.
+
+- **The point** (`202612310959`): 14,640 rows, old and new. Every column but `geom` is identical, exact values compared. The 2D position moves by at most 2.3e-10 m, every point is ZM, and its m is at most 3.8 mm from the returned measure.
+- **The filters** (`202612311002`), no options given: whole rows identical to the point's migration on all 14,640, `geom` included.
+- **Both options `false`:** 14,631 rows, the same as an independent query (every segment within 5 km that passes, nearest per stream, first 5), with no row on one side only. Of the unfiltered rows, 1,363 are ones the options exclude. 26 streams stay, on another of their segments.
+- **Time per point**, 5 streams, six interleaved runs of 978 points: 2.0 ms before, 1.8 ms with the point's migration, 1.2 ms with both. The machine was busy, so the order is firmer than the values.
+- **Applied twice:** the filters migration runs a second time without an error and leaves one function of each name. Running the point's migration after it leaves two in `whse_basemapping`, and a call with one argument fails with "is not unique".
+
+**Tests, red before and green after.** Point: 2 of the 4 new cases were red (z and m present, z within the segment's range); the measure and the MultiPoint case hold what must not change. Filters: 5 of the 7 new cases were errors; the default's null local code and the one-argument call hold what must not change. `test_FWA_IndexPoint.sql` is 21 of 21, and the other eight files print exactly what they did in the baseline.
+
+| one-change revert | red cases |
+|---|---|
+| `ST_LineMerge` put back | 1, the point has z and m |
+| `ST_ClosestPoint` as the point | 2, that and the z range |
+| the measure read from m | 1, the pinned measure |
+| `ST_LineLocatePoint` on the input itself | 1, MultiPoint (error) |
+| filters moved after the pick | 1, null local code |
+| no disconnected filter | 2, Teanook Lake by position and by name |
+| no null local code filter | 1 |
+| `EXISTS` back to a join | 1, the boundary point (error) |
+| the `postgisftw` function drops the options | 2 |
+| the `postgisftw` function swaps them | 2 |
+
+**The packages.** `wet` 34949689, `test-wet_station_snap.R`: 70 expectations, none failed. `link` 7075cdba, `test-lnk_fwapg_gate.R`: 8, none failed. Each skips one test, which asks whether the change is already committed to the database. Without `NOT_CRAN=true` their live tests skip as "On CRAN", which reads as a pass.
+
+**Callers checked again:** `fresh` does not call `fwa_indexpoint()` in its package code, and the extras' three callers read attributes, or read the point through `sf` (`reference_rebuild.R`). None writes it to a 2D column.
+
+## Errors Encountered
+
+| Error | Resolution |
+|-------|------------|
+| `wet` and `link` trials passed with 8 and 3 tests skipped "On CRAN" | Set `NOT_CRAN=true`, and read the skip list before the total |
+| "parse error - invalid geometry" reading points back from a CSV | `\copy` writes EWKB as `\x...`; drop the prefix |

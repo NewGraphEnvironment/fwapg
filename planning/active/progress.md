@@ -7,6 +7,17 @@
 - Scaffolded PWF baseline from issue #41 with the drafted phases
 - Next: parked 2026-12-30; paste the block under ### Resume into a fresh session
 
+
+## Phases 1 to 5, 2026-12-31
+
+- Resumed on the Mac with the loaded database. No file the plan names had moved on `newgraph`. Both open decisions answered (a) at the gate
+- Phase 1: baseline read (all green), #73 opened for the split-out piece, #71 and #41 updated
+- Phase 2: branch `indexpoint-point-z`, commit 09924da, here as 4f4a599
+- Phase 3: branch `indexpoint-stream-filters`, commit fe1a6f9, here as 0c16382
+- Phase 4: all tests with the four pending migrations, the `wet` and `link` trials, the research note
+- Phase 5: `drafts.md`, nothing sent. The two upstream branches are pushed after the review, before this one
+- Next: `/code-check branch`, archive, pull request
+
 ### Resume
 
 ```
