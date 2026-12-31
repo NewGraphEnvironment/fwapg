@@ -82,8 +82,10 @@ another job sharing the database server): about 1 h for the monthly run, 2 h 8 m
    segment's upper end: the next segment, or up to 100 m down where that one has no fundamental watershed.
    Excluded: subsurface flow edges (`1425`), streams off the network (watershed codes under `999`) or
    with no local code, and segments with no fundamental watershed. (`FWA_IndexPoint` keeps one segment
-   per stream and can exclude only `6010`, so filtering its output loses the whole stream when its
-   nearest segment is unusable: 651 streams with a usable segment in reach.) A candidate on a side
+   per stream, so filtering its output loses the whole stream when its nearest segment is unusable:
+   651 streams with a usable segment in reach. Since migration `202612311002` it has options to leave
+   out the `999` and no-local-code segments first, but not `1425` or segments with no fundamental
+   watershed.) A candidate on a side
    channel also gets its main stem (within 1 km) as a candidate, which the outlets above choose between
    in placement: PCIC's network is single-threaded, and a point on a side channel receives only that
    channel's water, but FWA often codes a tributary's last reach as a side channel of the river it joins. Outlets sit at confluences, so the point snapped is
