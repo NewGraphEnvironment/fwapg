@@ -12,8 +12,8 @@
 
 - Resumed on the Mac with the loaded database. No file the plan names had moved on `newgraph`. Both open decisions answered (a) at the gate
 - Phase 1: baseline read (all green), #73 opened for the split-out piece, #71 and #41 updated
-- Phase 2: branch `indexpoint-point-z`, commit 09924da, here as 4f4a599
-- Phase 3: branch `indexpoint-stream-filters`, commit fe1a6f9, here as 0c16382
+- Phase 2: branch `indexpoint-point-z`, commit ee2a56b, here as 4f4a599 and the round 2 fixes
+- Phase 3: branch `indexpoint-stream-filters`, commit c6bfb01, here as 0c16382 and the round 2 fixes
 - Phase 4: all tests with the four pending migrations, the `wet` and `link` trials, the research note
 - Phase 5: `drafts.md`, nothing sent. The two upstream branches are pushed after the review, before this one
 - Next: `/code-check branch`, archive, pull request

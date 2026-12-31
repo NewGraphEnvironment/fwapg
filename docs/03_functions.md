@@ -227,7 +227,7 @@ Snaps a point to the stream network. Provided a point (as either a BC Albers poi
 | `bc_ind`                  | boolean               | Indicates if the source point is in BC      |
 | `geom`                    | geometry(PointZM, 3005) | The closest point on the FWA stream network |
 
-`geom` has the z and m of the stream. Its m can differ from `downstream_route_measure` by a few mm, because `downstream_route_measure` is calculated from the length of the stream segment. To write `geom` to a 2D point column, use `ST_Force2D(geom)`.
+`geom` has the z and m of the stream. Its m can differ from `downstream_route_measure`, which is calculated from the `length_metre` of the segment. The difference is less than 1cm, except on two segments where `length_metre` does not match the geometry (`linear_feature_id` 111006060 and 831802657, by up to 175m and 82m). To write `geom` to a 2D point column, use `ST_Force2D(geom)`.
 
 ### Options
 

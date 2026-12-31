@@ -42,7 +42,7 @@ Not posted. Each goes out only once its text is approved and #71's order reaches
 >
 > - writing the point to a 2D column now errors, and needs `ST_Force2D(geom)`. The example in `docs/01_usage.md` does this
 > - coordinates from the web service include the z
-> - `downstream_route_measure` is still calculated from `length_metre`, so it can differ from the m of the point by a few mm (3.8mm at most in those rows)
+> - `downstream_route_measure` is still calculated from `length_metre`, so it can differ from the m of the point. The difference is less than 1cm, except on two segments where `length_metre` does not match the geometry (`linear_feature_id` 111006060 by up to 175m, 831802657 by up to 82m)
 >
 > The same change as a migration, with tests, is #<pull request>.
 >
@@ -54,7 +54,7 @@ Branch `indexpoint-point-z`. Title: `FWA_IndexPoint - return a PointZM with the 
 
 > For #161. The point is interpolated on the stream geometry, so it keeps the z and m. No other column changes, and the signature is the same.
 >
-> Writing the point to a 2D column now needs `ST_Force2D`. The m of the point can differ from `downstream_route_measure` by a few mm, because that is still calculated from `length_metre`.
+> Writing the point to a 2D column now needs `ST_Force2D`. The m of the point can differ from `downstream_route_measure`, because that is still calculated from `length_metre`. The difference is less than 1cm, except on two segments where `length_metre` does not match the geometry.
 >
 > Added cases to `tests/test_FWA_IndexPoint.sql` and updated the docs. The Sooke River example in the docs and README printed an older measure (350.253, the function already returned 350.300), so that is updated too.
 >
@@ -147,4 +147,4 @@ Branch `indexpoint-stream-filters`, moved onto upstream's `main` once the first 
 
 ## Where each number comes from
 
-All in `findings.md`. 14,640 rows, identical, and the move under 1e-9 m (2.3e-10): "Built and measured 2026-12-31". 3.8 mm and the 26 streams: the same section and "Measured 2026-12-30". The printed outputs were read from the new functions in a rolled-back transaction.
+All in `findings.md`. 14,640 rows, identical, and the move under 1e-9 m (2.3e-10): "Built and measured 2026-12-31". The 26 streams: the same section. The 1 cm and the two segments: "Where `length_metre` is wrong". The printed outputs were read from the new functions in a rolled-back transaction.

@@ -24,6 +24,7 @@ Mechanism, decided while planning on 2026-12-30:
 Answered by the owner, 2026-12-31 (#41, "Answered at the plan gate"):
 
 1. **When should the measure `fwa_indexpoint()` returns change? (a)** Add the z now, and change the measure together with the trace fix, as the next issue. No measure moves in this step. Until then the 257 stay without a watershed, and the point's own m and the returned measure differ by up to 4 mm. No stored data changes, and on our databases it can be undone.
+   Found in the build, 2026-12-31: "up to 4 mm" holds in the sample, and under 1 cm holds everywhere but two segments, where the measure is wrong by up to 175 m and 82 m (`findings.md`). Reported to the owner; #73 has them.
 2. **Should the channel width script use `fwa_indexpoint()` now? (a)** Leave the script as it is, and put the change in the issue for the measure, so the sites are matched again once and not twice. No channel width changes now.
 
 ## Phase 1: Set up, and the issue for the split-out piece

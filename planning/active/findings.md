@@ -77,7 +77,9 @@ On the loaded provincial database, with temporary functions or in transactions t
 - **Time per point**, 5 streams, six interleaved runs of 978 points: 2.0 ms before, 1.8 ms with the point's migration, 1.2 ms with both. The machine was busy, so the order is firmer than the values.
 - **Applied twice:** the filters migration runs a second time without an error and leaves one function of each name. Running the point's migration after it leaves two in `whse_basemapping`, and a call with one argument fails with "is not unique".
 
-**Tests, red before and green after.** Point: 2 of the 4 new cases were red (z and m present, z within the segment's range); the measure and the MultiPoint case hold what must not change. Filters: 5 of the 7 new cases were errors; the default's null local code and the one-argument call hold what must not change. `test_FWA_IndexPoint.sql` is 21 of 21, and the other eight files print exactly what they did in the baseline.
+**Where `length_metre` is wrong** (found by review round 2). The 3.8 mm above is the largest value in the sample, not a limit. Over all 4,907,441 segments, `length_metre` differs from the segment's own m range by more than 1 cm on three: 111006060 (175.2 m too long), 831802657 (81.6 m too short), and 868144444, a 6010 connector the function never returns. The largest difference elsewhere is 9.3 mm. On the first two the returned measure is wrong by up to that much, before this change as after it. The decision to change the measure later (answer 1) was made with "up to 4 mm" in front of it; #73 now carries the two segments.
+
+**Tests, red before and green after.** Point: 2 of the 4 new cases were red (z and m present, z within the segment's range); the measure and the MultiPoint case hold what must not change. Filters: 5 of the 8 new cases were errors; the default's null local code, Teanook Lake by default and the one-argument call hold what must not change. `test_FWA_IndexPoint.sql` is 22 of 22, and the other eight files print exactly what they did in the baseline.
 
 | one-change revert | red cases |
 |---|---|
@@ -91,6 +93,7 @@ On the loaded provincial database, with temporary functions or in transactions t
 | `EXISTS` back to a join | 1, the boundary point (error) |
 | the `postgisftw` function drops the options | 2 |
 | the `postgisftw` function swaps them | 2 |
+| any one of the four defaults set to `false` | 1 each |
 
 **The packages.** `wet` 34949689, `test-wet_station_snap.R`: 70 expectations, none failed. `link` 7075cdba, `test-lnk_fwapg_gate.R`: 8, none failed. Each skips one test, which asks whether the change is already committed to the database. Without `NOT_CRAN=true` their live tests skip as "On CRAN", which reads as a pass.
 

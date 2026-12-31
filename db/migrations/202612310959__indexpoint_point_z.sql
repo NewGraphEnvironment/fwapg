@@ -5,7 +5,7 @@ BEGIN;
 -- ST_LineMerge (via GEOS) and ST_ClosestPoint both dropped the m of the stream, and ST_ClosestPoint gave a 2D point.
 -- Now interpolate the point on the stream geometry, at the location of its closest point to the input.
 -- No other column changes. downstream_route_measure is still calculated from length_metre, and can differ
--- from the m of the point by a few mm.
+-- from the m of the point (by <1cm, except on two segments where length_metre does not match the geometry).
 
 CREATE OR REPLACE FUNCTION whse_basemapping.fwa_indexpoint(point public.geometry, tolerance double precision DEFAULT 5000, num_features integer DEFAULT 1) RETURNS TABLE(linear_feature_id bigint, gnis_name text, wscode_ltree public.ltree, localcode_ltree public.ltree, blue_line_key integer, downstream_route_measure double precision, distance_to_stream double precision, bc_ind boolean, geom public.geometry)
     LANGUAGE sql IMMUTABLE PARALLEL SAFE

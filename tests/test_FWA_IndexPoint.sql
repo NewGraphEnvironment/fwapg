@@ -109,6 +109,11 @@ SELECT (
   ) f
 ) IS TRUE as result;
 
+SELECT (
+  SELECT bool_or(blue_line_key = 354094227)
+  FROM FWA_IndexPoint(ST_SetSRID(ST_MakePoint(1184392, 389012), 3005), 300, 3)
+) IS TRUE as result;
+
 -- call with only a point, and with a named argument
 SELECT (
   SELECT gnis_name = 'Bowker Creek'
