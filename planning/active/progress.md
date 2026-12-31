@@ -16,7 +16,8 @@
 - Phase 3: branch `indexpoint-stream-filters`, commit c6bfb01, here as 0c16382 and the round 2 fixes
 - Phase 4: all tests with the four pending migrations, the `wet` and `link` trials, the research note
 - Phase 5: `drafts.md`, nothing sent. The two upstream branches are pushed after the review, before this one
-- Next: `/code-check branch`, archive, pull request
+- `/code-check branch`: three rounds. 3 findings, then 2, then none; all five fixed, none inside an earlier fix. No defect in the SQL of either migration
+- Next: archive, push, pull request
 
 ### Resume
 

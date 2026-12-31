@@ -90,9 +90,9 @@ Answered by the owner, 2026-12-31 (#41, "Answered at the plan gate"):
 
 ## Validation
 
-- [ ] Tests pass
-- [ ] `/code-check` clean (each commit, or once over the branch with `/code-check branch`)
-- [ ] PWF checkboxes match landed work
+- [x] Tests pass
+- [x] `/code-check` clean (each commit, or once over the branch with `/code-check branch`)
+- [x] PWF checkboxes match landed work
 - [ ] `/planning-archive` on completion
 
 How each change is proved: its tests are red on today's function and green with the migration, in a transaction that rolls back; the old-against-new comparison shows nothing else moved; the reverts show that the tests can fail. Trials that replace a function run one after another, since each holds its lock until it rolls back; read-only and temporary-function measurements run side by side, each about a minute or less.
