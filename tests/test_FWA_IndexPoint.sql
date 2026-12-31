@@ -78,3 +78,50 @@ SELECT (
   FROM FWA_IndexPoint(ST_Multi(ST_SetSRID(ST_MakePoint(804254.4, 1591269.4), 3005))) m,
   FWA_IndexPoint(ST_SetSRID(ST_MakePoint(804254.4, 1591269.4), 3005)) p
 ) IS TRUE as result;
+
+-- exclude disconnected streams, Teanook Lake is not returned but the next streams are
+SELECT (
+  SELECT count(*) = 2 AND bool_and(blue_line_key != 354094227)
+  FROM postgisftw.FWA_IndexPoint(1184392, 389012, 3005, 300, 3, false, true)
+) IS TRUE as result;
+
+-- exclude segments with no local code, the nearest segment of this stream has none...
+SELECT (
+  SELECT localcode_ltree IS NULL
+  FROM postgisftw.FWA_IndexPoint(1092971.0, 1530851.3, 3005, 5000, 5)
+  WHERE blue_line_key = 359010948
+) IS TRUE as result;
+
+-- ...so the stream is returned on its nearest segment that has one
+SELECT (
+  SELECT linear_feature_id = 44074564
+  FROM postgisftw.FWA_IndexPoint(1092971.0, 1530851.3, 3005, 5000, 5, true, false)
+  WHERE blue_line_key = 359010948
+) IS TRUE as result;
+
+-- by default, nothing is excluded
+SELECT (
+  SELECT count(*) = 5
+  FROM (
+    SELECT i.*::text FROM FWA_IndexPoint(ST_SetSRID(ST_MakePoint(1092971.0, 1530851.3), 3005), 5000, 5) i
+    INTERSECT
+    SELECT i.*::text FROM FWA_IndexPoint(ST_SetSRID(ST_MakePoint(1092971.0, 1530851.3), 3005), 5000, 5, true, true) i
+  ) f
+) IS TRUE as result;
+
+-- call with only a point, and with a named argument
+SELECT (
+  SELECT gnis_name = 'Bowker Creek'
+  FROM FWA_IndexPoint(ST_SetSRID(ST_MakePoint(1199447.0, 383113.0), 3005))
+) IS TRUE as result;
+
+SELECT (
+  SELECT count(*) = 2 AND bool_and(blue_line_key != 354094227)
+  FROM FWA_IndexPoint(ST_SetSRID(ST_MakePoint(1184392, 389012), 3005), 300, 3, include_disconnected => false)
+) IS TRUE as result;
+
+-- a point on the boundary of two watershed groups returns one row
+SELECT (
+  SELECT count(*) = 1 AND bool_and(bc_ind)
+  FROM FWA_IndexPoint(ST_SetSRID(ST_MakePoint(991961.3809999991, 1065362.4670000002), 3005))
+) IS TRUE as result;
