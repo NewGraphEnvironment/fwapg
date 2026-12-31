@@ -50,3 +50,31 @@ FROM FWA_LocateAlong(356360570, (
   FROM postgisftw.FWA_IndexPoint(-122.373062134, 54.0455589294, 4326, 5000, 5)
   WHERE blue_line_key = 356360570
 ));
+
+
+-- the point has the z and m of the stream, in BC Albers
+SELECT (
+  SELECT ST_Zmflag(geom) = 3 AND ST_SRID(geom) = 3005
+  FROM postgisftw.FWA_IndexPoint(804254.4, 1591269.4, 3005)
+) IS TRUE as result;
+
+-- the point is the closest point on the matched segment, with a z between the lowest and highest of the segment
+SELECT (
+  SELECT ST_Distance(i.geom, ST_ClosestPoint(s.geom, ST_SetSRID(ST_MakePoint(804254.4, 1591269.4), 3005))) < 1e-6
+    AND ST_Z(i.geom) BETWEEN ST_ZMin(s.geom) AND ST_ZMax(s.geom)
+  FROM postgisftw.FWA_IndexPoint(804254.4, 1591269.4, 3005) i
+  JOIN whse_basemapping.fwa_stream_networks_sp s ON s.linear_feature_id = i.linear_feature_id
+) IS TRUE as result;
+
+-- the measure is calculated from length_metre, about 2mm from the m of the stream here
+SELECT (
+  SELECT abs(downstream_route_measure - 1885.0653221) < 1e-6
+  FROM postgisftw.FWA_IndexPoint(804254.4, 1591269.4, 3005)
+) IS TRUE as result;
+
+-- a multipoint returns the same measure and point as the equivalent point
+SELECT (
+  SELECT m.downstream_route_measure = p.downstream_route_measure AND ST_Equals(m.geom, p.geom)
+  FROM FWA_IndexPoint(ST_Multi(ST_SetSRID(ST_MakePoint(804254.4, 1591269.4), 3005))) m,
+  FWA_IndexPoint(ST_SetSRID(ST_MakePoint(804254.4, 1591269.4), 3005)) p
+) IS TRUE as result;
