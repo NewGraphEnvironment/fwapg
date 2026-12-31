@@ -7,7 +7,7 @@ Most of the `fwa_indexpoint()` rework was not merged upstream. What is left goes
 By the owner, 2026-10-24, on the earlier rework and kept:
 
 - **Filters:** `include_disconnected` and `include_null_localcodes`, applied before the nearest segment of each stream is picked, both defaulting to today's rows. `match_type = flow`, a better `bc_ind` and a marine flag stay out.
-- **The measure is read from the stream's m.** Decision 1 below asks when, not whether.
+- **The measure is read from the stream's m.** Decision 1 below settles when, not whether.
 
 Mechanism, decided while planning on 2026-12-30:
 
@@ -21,17 +21,10 @@ Mechanism, decided while planning on 2026-12-30:
 - **`docs/` changes with each function**, because the example in `docs/01_usage.md` casts the point to a 2D type and would fail. No edit to `db/schema.sql` or `CHANGES.txt`.
 - #41's comments: the first lists follow-ups in three packages, all closed; Phase 4 runs their tests against this change. The second is the session claim.
 
-## Open decisions
+Answered by the owner, 2026-12-31 (#41, "Answered at the plan gate"):
 
-1. **When should the measure `fwa_indexpoint()` returns change?** You chose in October to read it from the stream's own m; this asks when. In every option, a query that stores the returned point in a 2D column fails until it adds `ST_Force2D`; the only one found is an example in the docs, fixed here. Today it is calculated from the segment's length, and is up to 4 mm off. Of 2,930 random points snapped to their nearest stream, 257 have a measure at which `FWA_WatershedAtMeasure` finds no point. Reading the m fixes all 257, but the trace functions then find nothing for 525 of the points, against 281 now, until they are fixed at stream heads.
-   - (a) Recommended: add the z now, and change the measure together with the trace fix, as the next issue. No measure moves in this step. Until then the 257 stay without a watershed, and the point's own m and the returned measure differ by up to 4 mm. No stored data changes, and on our databases it can be undone.
-   - (b) change the measure now, with the z. The 257 get a watershed at once, and 244 more points get no trace until the next issue. Newly returned measures move by up to 4 mm; stored ones do not change until they are rebuilt. On our databases it can be undone.
-   - (c) fix the trace functions first, in this pull request, then change the measure with the z. Both problems go at once, but the pull request is several times larger and the z reaches upstream one step later. No stored data changes until it is rebuilt, and on our databases it can be undone.
-   If not answered: the build uses (a). Nothing goes upstream until its text is approved, whichever is chosen.
-2. **Should the channel width script use `fwa_indexpoint()` now?** You chose that in October, so that the script and the function match a sample site to a stream the same way. The filters built here make it possible. In October's trial it matched 88 more of about 63,500 sites, 14 sites changed stream, and the step went from 37 to 105 seconds.
-   - (a) Recommended: leave the script as it is, and put the change in the issue for the measure, so the sites are matched again once and not twice. No channel width changes now.
-   - (b) change it here, on its own upstream branch. The next time channel widths are rebuilt, a few sites match differently. The current table is not touched, and the change can be undone.
-   If not answered: the build leaves it, as (a).
+1. **When should the measure `fwa_indexpoint()` returns change? (a)** Add the z now, and change the measure together with the trace fix, as the next issue. No measure moves in this step. Until then the 257 stay without a watershed, and the point's own m and the returned measure differ by up to 4 mm. No stored data changes, and on our databases it can be undone.
+2. **Should the channel width script use `fwa_indexpoint()` now? (a)** Leave the script as it is, and put the change in the issue for the measure, so the sites are matched again once and not twice. No channel width changes now.
 
 ## Phase 1: Set up, and the issue for the split-out piece
 
