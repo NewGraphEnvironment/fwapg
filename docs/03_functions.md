@@ -195,7 +195,9 @@ Return stream data downstream of Sheilds Lake:
 FWA_IndexPoint(
     point geometry(Point, 3005),
     tolerance float DEFAULT 5000,
-    num_features integer DEFAULT 1
+    num_features integer DEFAULT 1,
+    include_disconnected boolean DEFAULT true,
+    include_null_localcodes boolean DEFAULT true
 )
 
 FWA_IndexPoint(
@@ -203,7 +205,9 @@ FWA_IndexPoint(
     y float,
     srid integer,
     tolerance float DEFAULT 5000,
-    num_features integer DEFAULT 1
+    num_features integer DEFAULT 1,
+    include_disconnected boolean DEFAULT true,
+    include_null_localcodes boolean DEFAULT true
 )
 ```
 
@@ -221,24 +225,30 @@ Snaps a point to the stream network. Provided a point (as either a BC Albers poi
 | `downstream_route_measure`| double precision      | measure value of output point               |
 | `distance_to_stream`      | double precision      | distance from input point to output point   |
 | `bc_ind`                  | boolean               | Indicates if the source point is in BC      |
-| `geom`                    | geometry(Point, 3005) | The closest point on the FWA stream network |
+| `geom`                    | geometry(PointZM, 3005) | The closest point on the FWA stream network |
+
+`geom` has the z and m of the stream. Its m can differ from `downstream_route_measure`, which is calculated from the `length_metre` of the segment. The difference is less than 1cm, except on two segments where `length_metre` does not match the geometry (`linear_feature_id` 111006060 and 831802657, by up to 175m and 82m). To write `geom` to a 2D point column, use `ST_Force2D(geom)`.
 
 ### Options
 
 `tolerance` - Return only stream feature(s) within this distance (metres) (default = `5000`)  
-`num_features` - Number of features to be returned (default = `1`)
+`num_features` - Number of features to be returned (default = `1`)  
+`include_disconnected` - Include disconnected streams, with watershed code `999` (default = `true`)  
+`include_null_localcodes` - Include stream segments with no local code (default = `true`)
+
+At most one point is returned per stream (`blue_line_key`), on the nearest segment of the stream. The `include_` options are applied before finding this segment. When the nearest segment of a stream is excluded, the point returned is on its nearest segment that is not excluded.
 
 ### Examples
 
 1. Return the closest point on FWA stream network to a point defined by a lon/lat (within default 5000m tolerance):
 
     ```sql
-    SELECT * FROM FWA_IndexPoint(-123.7028, 48.3858, 4326);
+    SELECT * FROM postgisftw.FWA_IndexPoint(-123.7028, 48.3858, 4326);
     ```
     ```
      linear_feature_id |  gnis_name  | wscode_ltree | localcode_ltree | blue_line_key | downstream_route_measure | distance_to_stream | bc_ind |                        geom
     -------------------+-------------+--------------+-----------------+---------------+--------------------------+--------------------+--------+----------------------------------------------------
-             710513719 | Sooke River | 930.023810   | 930.023810      |     354153927 |        350.2530543284006 |             24.228 | t      | 0101000020BD0B0000D579287B42DC314198937D515C061741
+             710513719 | Sooke River | 930.023810   | 930.023810      |     354153927 |         350.300359816298 |             24.232 | t      | 01010000E0BD0B00000E39067042DC314128E68B645C0617410000000000000040EBFFB46CCEE47540
     ```
 
 2. Index a set of point geometries, finding up to 10 features within 100m:
@@ -265,12 +275,12 @@ Snaps a point to the stream network. Provided a point (as either a BC Albers poi
     ```
        id    | linear_feature_id |   gnis_name    |       wscode_ltree       |         localcode_ltree         | blue_line_key | downstream_route_measure | distance_to_stream | bc_ind |                        geom
     ---------+-------------------+----------------+--------------------------+---------------------------------+---------------+--------------------------+--------------------+--------+----------------------------------------------------
-     07EA004 |          68051401 | Ingenika River | 200.948755.992594        | 200.948755.992594.039418        |     359571145 |        6096.256539019577 |             41.319 | t      | 0101000020BD0B00007FFBC4C0C617304173BF3D23BAE83341
-     07EA004 |          68051402 |                | 200.948755.992594.042767 | 200.948755.992594.042767        |     359233576 |                        0 |              46.77 | t      | 0101000020BD0B000023DBF9FEB11730413108AC1CB3E83341
-     07EA005 |          49095881 | Finlay River   | 200.948755.999851        | 200.948755.999851.137838        |     359569942 |        42909.36746325051 |             47.258 | t      | 0101000020BD0B0000C3F5289C79E62F41508D976E90943441
-     07EA007 |          49083226 | Akie River     | 200.948755.999851.088011 | 200.948755.999851.088011.231827 |     359571761 |        29215.40257114563 |             40.442 | t      | 0101000020BD0B000037B9E4F44B4530410DDF6ACEC1B13441
-     07EB002 |         161051216 | Ospika River   | 200.948755.951156        | 200.948755.951156.201899        |     359573063 |       29005.449548147713 |             41.647 | t      | 0101000020BD0B0000D7D491C73F3131419708AD7A50943341
-     07EC002 |         115033725 | Omineca River  | 200.948755.944288        | 200.948755.944288.110746        |     359571933 |        29317.40902691083 |             95.125 | t      | 0101000020BD0B000054618DD09A9F3041A0D25C29F4873241
+     07EA004 |          68051401 | Ingenika River | 200.948755.992594        | 200.948755.992594.039418        |     359571145 |        6096.256539018883 |             41.319 | t      | 01010000E0BD0B00007FFBC4C0C617304173BF3D23BAE8334100580E2DB2668540B895499541D0B740
+     07EA004 |          68051402 |                | 200.948755.992594.042767 | 200.948755.992594.042767        |     359233576 |                        0 |              46.77 | t      | 01010000E0BD0B000020DBF9FEB11730413008AC1CB3E8334100580E2DB26685400000000000000000
+     07EA005 |          49095881 | Finlay River   | 200.948755.999851        | 200.948755.999851.137838        |     359569942 |         42909.3674632508 |             47.258 | t      | 01010000E0BD0B0000C0F5289C79E62F41508D976E9094344100F0D24D62E58540366768C3ABF3E440
+     07EA007 |          49083226 | Akie River     | 200.948755.999851.088011 | 200.948755.999851.088011.231827 |     359571761 |        29215.40257114562 |             40.442 | t      | 01010000E0BD0B000035B9E4F44B4530410CDF6ACEC1B134416D61DA8043CC874061C61FC2D987DC40
+     07EB002 |         161051216 | Ospika River   | 200.948755.951156        | 200.948755.951156.201899        |     359573063 |        29005.44954814822 |             41.647 | t      | 01010000E0BD0B0000D6D491C73F3131419708AD7A5094334100C0CAA1451C87402A80D6C35C53DC40
+     07EC002 |         115033725 | Omineca River  | 200.948755.944288        | 200.948755.944288.110746        |     359571933 |       29317.409026910555 |             95.125 | t      | 01010000E0BD0B000057618DD09A9F3041A2D25C29F487324100BC490C020087402956A12F5AA1DC40
     ```
 
 ### Web service

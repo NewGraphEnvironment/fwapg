@@ -4,9 +4,10 @@
 --
 -- This is FWA_IndexPoint's search (nearest 100 segments, nearest segment per
 -- blue line), with segments filtered BEFORE the per-stream pick rather than after:
--- FWA_IndexPoint keeps one segment per stream and cannot exclude any but 6010, so
--- filtering its output drops the whole stream when its nearest segment is one we
--- cannot use (measured: 651 streams lost that had a usable segment within reach).
+-- FWA_IndexPoint keeps one segment per stream, so filtering its output drops the
+-- whole stream when its nearest segment is one we cannot use (measured: 651
+-- streams lost that had a usable segment within reach). Its options (migration
+-- 202612311002) cover the 999 and no-local-code segments below, not the others.
 -- Excluded:
 --
 -- - subsurface flow construction lines (1425) and watershed group connectors (6010)
